@@ -12,7 +12,7 @@ sobre una planta **ficticia**: una estación de bombeo de agua con depósito.
 |---|---|---|
 | 0 | `docker compose up` levanta 3 simuladores y la base de datos | **Hecha** (ver [Verificación](#verificación)) |
 | 1 | Protocolos a mano + capturas anotadas | **Hecha** con TShark; ver [`docs/fase1-protocolos.md`](docs/fase1-protocolos.md). Sin Wireshark gráfico ni cliente OPC UA externo |
-| 2 | Gateway de adquisición y almacenamiento | Pendiente |
+| 2 | Gateway de adquisición y almacenamiento | **Hecha**; resiliencia verificada con `scripts/fase2_resilience.sh`. Ver [`docs/fase2-gateway.md`](docs/fase2-gateway.md) |
 | 3 | Eventos y alarmas | Pendiente |
 | 4 | Interfaz web en tiempo real | Pendiente |
 | 5 | Pruebas de integración y de fallo | Pendiente (hay pruebas unitarias de decodificación) |
@@ -21,10 +21,12 @@ sobre una planta **ficticia**: una estación de bombeo de agua con depósito.
 ## Arranque rápido
 
 Requisitos: Docker y Docker Compose. Python 3 solo para las pruebas unitarias del host (sin dependencias).
+Los datos se pueden ver con `docker compose exec timescaledb psql -U lab -d lab` (consultas de ejemplo en `docs/fase2-gateway.md`).
 
 ```bash
 docker compose up -d --build     # primera vez: construye 3 imágenes
-scripts/smoke.sh                 # pruebas unitarias + salud + un dato real por protocolo
+scripts/smoke.sh                 # pruebas unitarias + salud + un dato real por protocolo + datos en la BD
+scripts/fase2_resilience.sh      # (opcional, unos minutos) provoca caídas y comprueba la recuperación
 docker compose logs -f           # ver qué hacen los simuladores
 docker compose down              # parar (añade -v para borrar también la base de datos)
 ```
@@ -39,7 +41,8 @@ Los valores por defecto sirven tal cual. Para cambiar puertos o la aceleración 
 | `modbus-plc` | "PLC" Modbus TCP (dispositivo `modbus-plc`, unit id 1); escucha en el 502 dentro del contenedor | `127.0.0.1:5020` |
 | `opcua-station` | Servidor OPC UA, `opc.tcp://127.0.0.1:4840/lab/pumping-station` | `127.0.0.1:4840` |
 | `mosquitto` + `mqtt-sensors` | Broker MQTT y sensores que publican (dispositivo `mqtt-sensors`) | `127.0.0.1:1883` |
-| `timescaledb` | PostgreSQL 17 + TimescaleDB (usuario/BD `lab`; se usa desde la fase 2) | `127.0.0.1:5433` |
+| `timescaledb` | PostgreSQL 17 + TimescaleDB (usuario/BD `lab`) | `127.0.0.1:5433` |
+| `gateway` | Lee los tres protocolos, normaliza y guarda en TimescaleDB; reintenta solo | — (sin puerto) |
 
 Cada simulador ejecuta **su propia instancia** del mismo modelo de planta (`simulators/common/plant.py`),
 con semillas distintas: son tres dispositivos independientes con las mismas variables, no una sola planta
@@ -97,7 +100,7 @@ retenido; `offline` lo publica el broker mediante Last Will si el publicador cae
 ## Estructura
 
 ```
-docker-compose.yml        # los 5 servicios, con healthchecks de protocolo
+docker-compose.yml        # los 6 servicios, con healthchecks
 mosquitto/mosquitto.conf
 simulators/
   common/plant.py         # modelo de planta (sin dependencias)
@@ -105,7 +108,9 @@ simulators/
   opcua_sim/              # server.py, check.py, Dockerfile
   mqtt_sim/               # publisher.py, check.py, Dockerfile
   tests/                  # unittest de decodificación y del modelo de planta
-scripts/smoke.sh          # verificación de la fase 0
+gateway/                  # gateway de adquisición (Python): fuentes, modelo común, almacén, pruebas
+scripts/smoke.sh          # verificación rápida: pruebas, salud, un dato por protocolo, datos en la BD
+scripts/fase2_resilience.sh  # para y reinicia fuentes y BD; comprueba la recuperación en la base de datos
 labs/fase1/              # ejercicios manuales por protocolo + capture.sh / decode.sh (TShark en contenedor)
 docs/fase1-protocolos.md  # los tres protocolos explicados con las capturas anotadas
 docs/capturas/            # .pcapng (abribles con Wireshark) y la salida de cada ejercicio
@@ -153,6 +158,11 @@ Se ha comprobado, con el comando `scripts/smoke.sh` y pruebas manuales el 2026-1
 
 Fase 1 (2026-12-13): ejercicios manuales de los tres protocolos con captura de tráfico por TShark 4.6.9 (en contenedor);
 los bytes de las tramas Modbus se decodificaron a mano y coinciden con el código. Detalle en `docs/fase1-protocolos.md`.
+
+Fase 2 (2026-12-13): `scripts/fase2_resilience.sh` pasa completo. Se paran y reinician el PLC Modbus, el servidor OPC UA,
+los sensores MQTT (`kill -9`), el broker y la base de datos (20 s); en cada caso se comprueba en la base de datos que se
+registra la caída (`no_comm`), los demás dispositivos siguen recibiendo datos, el gateway es el mismo proceso sin
+reinicios, y tras volver hay datos en vivo y (BD) 0 muestras descartadas. 44 pruebas unitarias del gateway.
 
 Lo que **no** está verificado todavía: ningún cliente externo ajeno a las librerías de Python (UaExpert u otro cliente
 OPC UA gráfico) ni Wireshark con interfaz gráfica. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.

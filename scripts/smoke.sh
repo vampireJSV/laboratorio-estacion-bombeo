@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verificación de la fase 0: ¿están los tres simuladores y la base de datos arriba y respondiendo?
+# Verificación rápida (fases 0 y 2): ¿simuladores, base de datos y gateway arriba, respondiendo y con datos fluyendo?
 # Uso: scripts/smoke.sh        (con `docker compose up -d` ya ejecutado)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -12,11 +12,12 @@ step() { printf '\n%s\n' "$1"; }
 # Lee un valor de .env si existe; si no, el defecto.
 port() { local v; v=$(grep -E "^$1=" .env 2>/dev/null | cut -d= -f2); echo "${v:-$2}"; }
 
-step "1. Pruebas unitarias (decodificación y modelo de planta)"
-if (cd simulators && python3 -I -m unittest discover -s tests -t . 2>&1 | tail -3); then ok "unittest"; else ko "unittest"; fi
+step "1. Pruebas unitarias (simuladores y gateway)"
+if (cd simulators && python3 -I -m unittest discover -s tests -t . 2>&1 | tail -3); then ok "unittest simuladores"; else ko "unittest simuladores"; fi
+if (cd gateway && python3 -I -m unittest discover -s tests -t . 2>&1 | tail -3); then ok "unittest gateway"; else ko "unittest gateway"; fi
 
 step "2. Estado de los contenedores"
-for svc in modbus-plc opcua-station mosquitto mqtt-sensors timescaledb; do
+for svc in modbus-plc opcua-station mosquitto mqtt-sensors timescaledb gateway; do
   health=$(docker compose ps --format '{{.Health}}' "$svc" 2>/dev/null)
   [ "$health" = "healthy" ] && ok "$svc healthy" || ko "$svc: '${health:-no está en marcha}'"
 done
@@ -37,5 +38,11 @@ step "5. TimescaleDB"
 ver=$(docker compose exec -T timescaledb psql -U lab -d lab -Atc "select extversion from pg_extension where extname='timescaledb'" 2>&1)
 [ -n "$ver" ] && [[ "$ver" != *ERROR* ]] && ok "extensión timescaledb $ver" || ko "extensión timescaledb: '$ver'"
 
+step "6. Gateway: datos en vivo en la base de datos (últimos 10 s, calidad good)"
+for dev in modbus-plc opcua-station mqtt-sensors; do
+  n=$(docker compose exec -T timescaledb psql -U lab -d lab -Atc "select count(*) from measurements where device='$dev' and quality='good' and ts > now() - interval '10 seconds'" 2>&1)
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && ok "$dev: $n muestras" || ko "$dev: sin datos ('$n')"
+done
+
 echo
-[ "$fail" = 0 ] && echo "Fase 0: todo OK" || { echo "Fase 0: hay fallos"; exit 1; }
+[ "$fail" = 0 ] && echo "Verificación rápida: todo OK" || { echo "Verificación rápida: hay fallos"; exit 1; }

@@ -78,3 +78,42 @@ _(a rellenar: qué ejecutaste tú, qué abriste en Wireshark gráfico, qué ente
 ### Pendiente
 - Abrir los `.pcapng` en Wireshark con interfaz gráfica y contrastar el simulador OPC UA con un cliente externo
   (UaExpert u otro). Es el único punto del criterio de la fase que no se cubrió con herramientas ajenas a Python.
+
+## Fase 2 — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+### Delegado al agente
+- Diseño y código del gateway (`gateway/`): modelo común, reglas de calidad, decodificadores, tres fuentes, almacén
+  con reintento y buffer, healthcheck, esquema SQL.
+- 44 pruebas unitarias y el script de resiliencia `scripts/fase2_resilience.sh`.
+- Documentación (`docs/fase2-gateway.md`).
+
+### Hecho / decidido a mano
+_(a rellenar: qué decisiones de diseño aprobaste o cambiaste; qué probaste tú sin el script)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Falso fallo en mi propio script de pruebas.** La comprobación "hay rastro de la caída de la BD en los logs"
+   falló aunque el gateway SÍ lo había registrado. Causa: `grep -q` cierra la tubería al primer acierto y, con
+   `set -o pipefail`, `docker compose logs` termina por SIGPIPE y la condición se evalúa como falsa. *Detectado:* leí
+   los logs reales del gateway en lugar de dar por bueno el resultado; la línea estaba ahí (`17:14:43 … base de datos no
+   disponible`). *Resuelto:* se captura la salida antes de filtrarla. Moraleja: un test que falla puede estar mal él.
+2. **Comportamiento incorrecto de diseño corregido antes de ejecutar.** El primer borrador de la fuente MQTT marcaba el
+   dispositivo como caído al arrancar, lo que habría producido un `no_comm` falso en cada inicio normal. Se cambió por una
+   vigilancia (solo si pasados 10 s nunca hubo contacto). Se corrigió al revisar el código, no con un test.
+3. **Código enrevesado.** `plan_reads` salió con una lógica de `end` difícil de seguir; las pruebas pasaban. Se simplificó
+   con la red de seguridad de las pruebas ya escritas.
+4. **Una comprobación más débil de lo que parecía.** La comparación del decodificador Modbus del gateway con el del
+   simulador se hizo sobre instantes distintos (~1 s de diferencia) y por tanto no es exacta; está dicho así en el
+   documento en lugar de presentarla como prueba definitiva.
+
+### Hallazgos
+- Con OPC UA (solo cambios) "sin datos desde hace N s" no sirve para detectar pérdida de señal: condiciona la fase 3.
+- La librería `asyncua` imprime una traza interna al cerrarse el servidor; es ruido, no un fallo del gateway.
+- `docker compose` + `pipefail` + `grep -q`: cuidado con SIGPIPE en scripts de prueba.
+
+### Cómo se validó
+- `scripts/fase2_resilience.sh`: 5 escenarios de caída; se consulta la base de datos, no los logs, para cada afirmación
+  (eventos, `no_comm` en todas las variables, datos en vivo de los demás, mismo proceso con `StartedAt` idéntico,
+  filas dentro del hueco de la caída de la BD, 0 descartadas).
+- 44 pruebas unitarias; verificación manual de valores en la base de datos.

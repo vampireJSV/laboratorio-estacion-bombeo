@@ -1,0 +1,36 @@
+    1 0.000000000   172.21.0.7 → 172.21.0.4   TCP 74 54040 → 502 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=141306809 TSecr=0 WS=1024
+    2 0.000028482   172.21.0.4 → 172.21.0.7   TCP 74 502 → 54040 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=2242143754 TSecr=141306809 WS=1024
+    3 0.000053270   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [ACK] Seq=1 Ack=1 Win=64512 Len=0 TSval=141306809 TSecr=2242143754
+    4 0.000286480   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     1; Unit:   1, Func:   3: Read Holding Registers
+    5 0.000298040   172.21.0.4 → 172.21.0.7   TCP 66 502 → 54040 [ACK] Seq=1 Ack=13 Win=65536 Len=0 TSval=2242143754 TSecr=141306809
+    6 0.001641963   172.21.0.4 → 172.21.0.7   Modbus/TCP 77 Response: Trans:     1; Unit:   1, Func:   3: Read Holding Registers
+    7 0.001700854   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [ACK] Seq=13 Ack=12 Win=64512 Len=0 TSval=141306810 TSecr=2242143755
+    8 0.001918460   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     2; Unit:   1, Func:   4: Read Input Registers
+    9 0.002336929   172.21.0.4 → 172.21.0.7   Modbus/TCP 85 Response: Trans:     2; Unit:   1, Func:   4: Read Input Registers
+   10 0.002618589   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     3; Unit:   1, Func:   1: Read Coils
+   11 0.003137982   172.21.0.4 → 172.21.0.7   Modbus/TCP 76 Response: Trans:     3; Unit:   1, Func:   1: Read Coils
+   12 0.003375881   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     4; Unit:   1, Func:   2: Read Discrete Inputs
+   13 0.003857882   172.21.0.4 → 172.21.0.7   Modbus/TCP 76 Response: Trans:     4; Unit:   1, Func:   2: Read Discrete Inputs
+   14 0.004050417   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     5; Unit:   1, Func:   6: Write Single Register
+   15 0.004495204   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:     5; Unit:   1, Func:   6: Write Single Register
+   16 0.004691273   172.21.0.7 → 172.21.0.4   Modbus/TCP 81    Query: Trans:     6; Unit:   1, Func:  16: Write Multiple Registers
+   17 0.005148727   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:     6; Unit:   1, Func:  16: Write Multiple Registers
+   18 0.005337215   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     7; Unit:   1, Func:   5: Write Single Coil
+   19 0.005770738   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:     7; Unit:   1, Func:   5: Write Single Coil
+   20 0.005966236   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     8; Unit:   1, Func:   5: Write Single Coil
+   21 0.006380821   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:     8; Unit:   1, Func:   5: Write Single Coil
+   22 0.046866312   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [ACK] Seq=100 Ack=99 Win=64512 Len=0 TSval=141306856 TSecr=2242143760
+   23 2.006937820   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:     9; Unit:   1, Func:   2: Read Discrete Inputs
+   24 2.007998931   172.21.0.4 → 172.21.0.7   Modbus/TCP 76 Response: Trans:     9; Unit:   1, Func:   2: Read Discrete Inputs
+   25 2.008065481   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [ACK] Seq=112 Ack=109 Win=64512 Len=0 TSval=141308817 TSecr=2242145762
+   26 2.009033088   172.21.0.7 → 172.21.0.4   Modbus/TCP 80    Query: Trans:    10; Unit:   1, Func:  15: Write Multiple Coils
+   27 2.009655693   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:    10; Unit:   1, Func:  15: Write Multiple Coils
+   28 2.010125699   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:    11; Unit:   7, Func:   4: Read Input Registers
+   29 2.011313963   172.21.0.4 → 172.21.0.7   Modbus/TCP 75 Response: Trans:    11; Unit:   7, Func:   4: Read Input Registers. Exception returned 
+   30 2.011657391   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:    12; Unit:   1, Func:   4: Read Input Registers
+   31 2.012111789   172.21.0.4 → 172.21.0.7   Modbus/TCP 75 Response: Trans:    12; Unit:   1, Func:   4: Read Input Registers. Exception returned 
+   32 2.012476754   172.21.0.7 → 172.21.0.4   Modbus/TCP 78    Query: Trans:    13; Unit:   1, Func:   6: Write Single Register
+   33 2.013031699   172.21.0.4 → 172.21.0.7   Modbus/TCP 78 Response: Trans:    13; Unit:   1, Func:   6: Write Single Register
+   34 2.013295680   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [FIN, ACK] Seq=162 Ack=151 Win=64512 Len=0 TSval=141308822 TSecr=2242145767
+   35 2.013515744   172.21.0.4 → 172.21.0.7   TCP 66 502 → 54040 [FIN, ACK] Seq=151 Ack=163 Win=65536 Len=0 TSval=2242145767 TSecr=141308822
+   36 2.013571085   172.21.0.7 → 172.21.0.4   TCP 66 54040 → 502 [ACK] Seq=163 Ack=152 Win=64512 Len=0 TSval=141308822 TSecr=2242145767

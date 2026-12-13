@@ -1,0 +1,39 @@
+
+=== GetEndpoints: modos de seguridad que ofrece el servidor
+  opc.tcp://opcua-station:4840/lab/pumping-station  modo=None_  política=None
+
+=== Espacios de nombres
+  ns=0: http://opcfoundation.org/UA/
+  ns=1: urn:freeopcua:python:server
+  ns=2: urn:lab:pumping-station
+
+=== Navegación: Objects → PumpingStation
+  ns=2;i=2               Level
+  ns=2;i=3               Pressure
+  ns=2;i=4               Temperature
+  ns=2;i=5               FlowIn
+  ns=2;i=6               PumpRunning
+  ns=2;i=7               Setpoint
+  ns=2;i=8               AutoMode
+  ns=2;i=9               PumpCommand
+
+=== Atributos del nodo Level
+  NodeId       = ns=2;i=2
+  NodeClass    = Variable
+  Value        = 56.82102756396259 (Double)
+  StatusCode   = Good
+  SourceTime   = 2026-12-13 16:52:49.137696+00:00
+  ServerTime   = 2026-12-13 16:52:49.137804+00:00
+  AccessLevel  = ['CurrentRead']
+
+=== Suscripción: intervalo 500 ms, 3 elementos monitorizados, 3 s de escucha
+  ns=2;i=2               valor=56.82102756396259      Good  2026-12-13 16:52:49.137696+00:00
+  ns=2;i=2               valor=57.019835882157686     Good  2026-12-13 16:52:49.640299+00:00
+  ns=2;i=3               valor=0.7954159587218713     Good  2026-12-13 16:52:49.137884+00:00
+  ns=2;i=3               valor=0.7775552801386181     Good  2026-12-13 16:52:49.640644+00:00
+  ns=2;i=6               valor=False                  Good  2026-12-13 16:52:49.138086+00:00
+  ns=2;i=2               valor=57.222133188817494     Good  2026-12-13 16:52:50.142746+00:00
+  ... 15 notificaciones en total (la primera de cada nodo es el valor inicial)
+
+=== Escritura: Setpoint = 82.5; luego restaurar a 70.0
+  leído de vuelta: 82.5

@@ -1,0 +1,21 @@
+
+=== QoS 0, 1 y 2: el suscriptor pide QoS 2; el broker entrega con el menor de los dos
+  lab/walkthrough/qos/0  'mensaje con QoS 0'  qos_entregado=0 retenido=False
+  lab/walkthrough/qos/1  'mensaje con QoS 1'  qos_entregado=1 retenido=False
+  lab/walkthrough/qos/2  'mensaje con QoS 2'  qos_entregado=2 retenido=False
+
+=== Mensaje retenido: un suscriptor NUEVO lo recibe sin que nadie vuelva a publicar
+  lab/walkthrough/retenido  'último valor conocido'  retenido=True  (la bandera retain=True indica que viene del broker)
+
+=== Last Will: el cliente cae sin DISCONNECT y el broker publica el testamento
+  lab/walkthrough/estado  'online'
+  lab/walkthrough/estado  'offline (LWT)'
+
+=== Telemetría real del simulador (primeros 5 mensajes)
+  lab/mqtt-sensors/status          online  retenido=True
+  lab/mqtt-sensors/pump_running    {"value": true, "ts": "2026-12-13T16:53:35.578+00:00"}  retenido=True
+  lab/mqtt-sensors/level           {"value": 58.72, "unit": "%", "ts": "2026-12-13T16:53:37.579+00:00"}  retenido=False
+  lab/mqtt-sensors/pressure        {"value": 4.499, "unit": "bar", "ts": "2026-12-13T16:53:37.580+00:00"}  retenido=False
+  lab/mqtt-sensors/temperature     {"value": 18.77, "unit": "degC", "ts": "2026-12-13T16:53:37.580+00:00"}  retenido=False
+
+=== Limpieza: borrar el retenido con un payload vacío retenido

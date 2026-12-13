@@ -1,0 +1,37 @@
+
+=== FC 03 Read Holding Registers: dir 0, cantidad 1 (consigna)
+registros=[700] -> consigna = 70.0 %
+
+=== FC 04 Read Input Registers: dir 0, cantidad 5 (nivel, presión, temperatura, caudal)
+registros=[551, 79, 181, 16947, 52970] (hex: ['0x0227', '0x004F', '0x00B5', '0x4233', '0xCEEA'])
+decodificado={'level': 55.1, 'pressure': 0.79, 'temperature': 18.1, 'flow_in': 44.952064514160156}
+
+=== Orden de palabras del float32 (registros 3-4): leerlo mal da basura
+  orden big   : 44.952064514160156
+  orden little: -1965103488.0
+
+=== FC 01 Read Coils: dir 0, cantidad 2 (auto_mode, pump_command)
+bits=[True, False]
+
+=== FC 02 Read Discrete Inputs: dir 0, cantidad 1 (pump_running)
+bits=[False]
+
+=== FC 06 Write Single Register: consigna = 80.0 % (registro 800)
+eco=WriteSingleRegisterResponse(dev_id=1, transaction_id=5, address=0, count=0, bits=[], registers=[800], status=1, retries=0)
+
+=== FC 16 Write Multiple Registers: consigna = 75.0 % (1 registro)
+eco=WriteMultipleRegistersResponse(dev_id=1, transaction_id=6, address=0, count=1, bits=[], registers=[], status=1, retries=0)
+
+=== FC 05 Write Single Coil: auto_mode = False; luego pump_command = True
+eco=WriteSingleCoilResponse(dev_id=1, transaction_id=7, address=0, count=0, bits=[False], registers=[], status=1, retries=0)
+eco=WriteSingleCoilResponse(dev_id=1, transaction_id=8, address=1, count=0, bits=[True], registers=[], status=1, retries=0)
+pump_running tras la orden manual: True
+
+=== FC 15 Write Multiple Coils: auto_mode=True, pump_command=False (vuelta a automático)
+eco=WriteMultipleCoilsResponse(dev_id=1, transaction_id=10, address=0, count=2, bits=[], registers=[], status=1, retries=0)
+
+=== Excepciones: unit id desconocido y dirección fuera de mapa
+unit id 7        -> ExceptionResponse(dev_id=7, function_code=132, exception_code=11)
+dir 10 (fuera)   -> ExceptionResponse(dev_id=1, function_code=132, exception_code=2)
+
+=== Restaurar consigna a 70.0 %

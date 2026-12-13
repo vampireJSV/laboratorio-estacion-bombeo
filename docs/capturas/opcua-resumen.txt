@@ -1,0 +1,128 @@
+    1 0.000000000   172.21.0.7 → 172.21.0.5   TCP 74 57498 → 4840 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=2096512647 TSecr=0 WS=1024
+    2 0.000025439   172.21.0.5 → 172.21.0.7   TCP 74 4840 → 57498 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=1515851277 TSecr=2096512647 WS=1024
+    3 0.000050854   172.21.0.7 → 172.21.0.5   TCP 66 57498 → 4840 [ACK] Seq=1 Ack=1 Win=64512 Len=0 TSval=2096512648 TSecr=1515851277
+    4 0.000904356   172.21.0.7 → 172.21.0.5   OpcUa 146 Hello message
+    5 0.000915511   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57498 [ACK] Seq=1 Ack=81 Win=65536 Len=0 TSval=1515851277 TSecr=2096512648
+    6 0.001807232   172.21.0.5 → 172.21.0.7   OpcUa 94 Acknowledge message
+    7 0.001891202   172.21.0.7 → 172.21.0.5   TCP 66 57498 → 4840 [ACK] Seq=81 Ack=29 Win=64512 Len=0 TSval=2096512649 TSecr=1515851278
+    8 0.004285381   172.21.0.7 → 172.21.0.5   OpcUa 198 OpenSecureChannel message
+    9 0.005164158   172.21.0.5 → 172.21.0.7   OpcUa 201 OpenSecureChannel message
+   10 0.008775637   172.21.0.7 → 172.21.0.5   OpcUa 183 UA Secure Conversation Message: GetEndpointsRequest
+   11 0.013902122   172.21.0.5 → 172.21.0.7   OpcUa 634 UA Secure Conversation Message: GetEndpointsResponse
+   12 0.017631692   172.21.0.7 → 172.21.0.5   OpcUa 123 CloseSecureChannel message: CloseSecureChannelRequest
+   13 0.018309802   172.21.0.7 → 172.21.0.5   TCP 66 57498 → 4840 [FIN, ACK] Seq=387 Ack=732 Win=64512 Len=0 TSval=2096512666 TSecr=1515851290
+   14 0.018502715   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57498 [FIN, ACK] Seq=732 Ack=388 Win=65536 Len=0 TSval=1515851295 TSecr=2096512665
+   15 0.018560836   172.21.0.7 → 172.21.0.5   TCP 66 57498 → 4840 [ACK] Seq=388 Ack=733 Win=64512 Len=0 TSval=2096512666 TSecr=1515851295
+   16 0.019412117   172.21.0.7 → 172.21.0.5   TCP 74 57514 → 4840 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3057503603 TSecr=0 WS=1024
+   17 0.019428192   172.21.0.5 → 172.21.0.7   TCP 74 4840 → 57514 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=1125985703 TSecr=3057503603 WS=1024
+   18 0.019445230   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=1 Ack=1 Win=64512 Len=0 TSval=3057503603 TSecr=1125985703
+   19 0.019830347   172.21.0.7 → 172.21.0.5   OpcUa 146 Hello message
+   20 0.019840030   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=1 Ack=81 Win=65536 Len=0 TSval=1125985703 TSecr=3057503603
+   21 0.020809521   172.21.0.5 → 172.21.0.7   OpcUa 94 Acknowledge message
+   22 0.020925974   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=81 Ack=29 Win=64512 Len=0 TSval=3057503604 TSecr=1125985704
+   23 0.021262041   172.21.0.7 → 172.21.0.5   OpcUa 198 OpenSecureChannel message
+   24 0.022046728   172.21.0.5 → 172.21.0.7   OpcUa 201 OpenSecureChannel message
+   25 0.024352700   172.21.0.7 → 172.21.0.5   OpcUa 390 UA Secure Conversation Message: CreateSessionRequest
+   26 0.025499121   172.21.0.5 → 172.21.0.7   OpcUa 704 UA Secure Conversation Message: CreateSessionResponse
+   27 0.029547584   172.21.0.7 → 172.21.0.5   OpcUa 226 UA Secure Conversation Message: ActivateSessionRequest
+   28 0.030338932   172.21.0.5 → 172.21.0.7   OpcUa 162 UA Secure Conversation Message: ActivateSessionResponse
+   29 0.033129164   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   30 0.033890591   172.21.0.5 → 172.21.0.7   OpcUa 242 UA Secure Conversation Message: ReadResponse
+   31 0.037242913   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   32 0.038239956   172.21.0.5 → 172.21.0.7   OpcUa 242 UA Secure Conversation Message: ReadResponse
+   33 0.041740635   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+   34 0.042549215   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+   35 0.048017681   172.21.0.7 → 172.21.0.5   OpcUa 166 UA Secure Conversation Message: BrowseRequest
+   36 0.056546229   172.21.0.5 → 172.21.0.7   OpcUa 466 UA Secure Conversation Message: BrowseResponse
+   37 0.061222326   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   38 0.061955752   172.21.0.5 → 172.21.0.7   OpcUa 143 UA Secure Conversation Message: ReadResponse
+   39 0.062776584   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   40 0.063652070   172.21.0.5 → 172.21.0.7   OpcUa 146 UA Secure Conversation Message: ReadResponse
+   41 0.064482107   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   42 0.065315003   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: ReadResponse
+   43 0.066061643   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   44 0.066772752   172.21.0.5 → 172.21.0.7   OpcUa 144 UA Secure Conversation Message: ReadResponse
+   45 0.067599758   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   46 0.068825199   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: ReadResponse
+   47 0.069746106   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   48 0.070539168   172.21.0.5 → 172.21.0.7   OpcUa 146 UA Secure Conversation Message: ReadResponse
+   49 0.071447159   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   50 0.072344355   172.21.0.5 → 172.21.0.7   OpcUa 146 UA Secure Conversation Message: ReadResponse
+   51 0.073216359   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   52 0.073938054   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: ReadResponse
+   53 0.074913475   172.21.0.7 → 172.21.0.5   OpcUa 152 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+   54 0.075597610   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+   55 0.076455380   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   56 0.077200952   172.21.0.5 → 172.21.0.7   OpcUa 156 UA Secure Conversation Message: ReadResponse
+   57 0.077910605   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   58 0.078583081   172.21.0.5 → 172.21.0.7   OpcUa 136 UA Secure Conversation Message: ReadResponse
+   59 0.079731298   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   60 0.080422497   172.21.0.5 → 172.21.0.7   OpcUa 133 UA Secure Conversation Message: ReadResponse
+   61 0.083152511   172.21.0.7 → 172.21.0.5   OpcUa 147 UA Secure Conversation Message: CreateSubscriptionRequest
+   62 0.087375379   172.21.0.5 → 172.21.0.7   OpcUa 138 UA Secure Conversation Message: CreateSubscriptionResponse
+   63 0.089764047   172.21.0.7 → 172.21.0.5   OpcUa 152 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+   64 0.090530587   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+   65 0.091599171   172.21.0.7 → 172.21.0.5   OpcUa 129 UA Secure Conversation Message: PublishRequest
+   66 0.096358428   172.21.0.5 → 172.21.0.7   OpcUa 151 UA Secure Conversation Message: PublishResponse
+   67 0.097702576   172.21.0.7 → 172.21.0.5   OpcUa 179 UA Secure Conversation Message: CreateMonitoredItemsRequest
+   68 0.102170765   172.21.0.7 → 172.21.0.5   OpcUa 129 UA Secure Conversation Message: PublishRequest
+   69 0.103472330   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: CreateMonitoredItemsResponse
+   70 0.106408797   172.21.0.7 → 172.21.0.5   OpcUa 155 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+   71 0.107113526   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+   72 0.108150250   172.21.0.7 → 172.21.0.5   OpcUa 179 UA Secure Conversation Message: CreateMonitoredItemsRequest
+   73 0.108970373   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: CreateMonitoredItemsResponse
+   74 0.109740892   172.21.0.7 → 172.21.0.5   OpcUa 158 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+   75 0.110459103   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+   76 0.111194384   172.21.0.7 → 172.21.0.5   OpcUa 179 UA Secure Conversation Message: CreateMonitoredItemsRequest
+   77 0.111834100   172.21.0.5 → 172.21.0.7   OpcUa 149 UA Secure Conversation Message: CreateMonitoredItemsResponse
+   78 0.152131194   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=2998 Ack=3307 Win=64512 Len=0 TSval=3057503736 TSecr=1125985795
+   79 0.590689005   172.21.0.5 → 172.21.0.7   OpcUa 335 UA Secure Conversation Message: PublishResponse
+   80 0.590775985   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=2998 Ack=3576 Win=64512 Len=0 TSval=3057504174 TSecr=1125986274
+   81 0.596740667   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+   82 0.637004286   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=3576 Ack=3069 Win=65536 Len=0 TSval=1125986321 TSecr=3057504180
+   83 1.035528050   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   84 1.035573644   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=3576 Ack=3162 Win=65536 Len=0 TSval=1125986719 TSecr=3057504619
+   85 1.036595481   172.21.0.5 → 172.21.0.7   OpcUa 152 UA Secure Conversation Message: ReadResponse
+   86 1.077041952   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3162 Ack=3662 Win=64512 Len=0 TSval=3057504661 TSecr=1125986720
+   87 1.089192823   172.21.0.5 → 172.21.0.7   OpcUa 244 UA Secure Conversation Message: PublishResponse
+   88 1.089243950   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3162 Ack=3840 Win=64512 Len=0 TSval=3057504673 TSecr=1125986773
+   89 1.090266053   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+   90 1.132072952   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=3840 Ack=3233 Win=65536 Len=0 TSval=1125986816 TSecr=3057504674
+   91 1.589485338   172.21.0.5 → 172.21.0.7   OpcUa 244 UA Secure Conversation Message: PublishResponse
+   92 1.590941273   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+   93 1.590964359   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4018 Ack=3304 Win=65536 Len=0 TSval=1125987274 TSecr=3057505174
+   94 2.039363045   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+   95 2.039399125   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4018 Ack=3397 Win=65536 Len=0 TSval=1125987723 TSecr=3057505623
+   96 2.040293798   172.21.0.5 → 172.21.0.7   OpcUa 152 UA Secure Conversation Message: ReadResponse
+   97 2.081045447   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3397 Ack=4104 Win=64512 Len=0 TSval=3057505665 TSecr=1125987724
+   98 2.088743981   172.21.0.5 → 172.21.0.7   OpcUa 244 UA Secure Conversation Message: PublishResponse
+   99 2.088794045   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3397 Ack=4282 Win=64512 Len=0 TSval=3057505672 TSecr=1125987772
+  100 2.089860842   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+  101 2.130028189   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4282 Ack=3468 Win=65536 Len=0 TSval=1125987814 TSecr=3057505673
+  102 2.589550536   172.21.0.5 → 172.21.0.7   OpcUa 244 UA Secure Conversation Message: PublishResponse
+  103 2.590746086   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+  104 2.590767142   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4460 Ack=3539 Win=65536 Len=0 TSval=1125988274 TSecr=3057506174
+  105 3.042408660   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+  106 3.042456726   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4460 Ack=3632 Win=65536 Len=0 TSval=1125988726 TSecr=3057506626
+  107 3.043519913   172.21.0.5 → 172.21.0.7   OpcUa 152 UA Secure Conversation Message: ReadResponse
+  108 3.084164829   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3632 Ack=4546 Win=64512 Len=0 TSval=3057506668 TSecr=1125988727
+  109 3.089519319   172.21.0.5 → 172.21.0.7   OpcUa 244 UA Secure Conversation Message: PublishResponse
+  110 3.089585642   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=3632 Ack=4724 Win=64512 Len=0 TSval=3057506673 TSecr=1125988773
+  111 3.090900500   172.21.0.7 → 172.21.0.5   OpcUa 137 UA Secure Conversation Message: PublishRequest
+  112 3.115660421   172.21.0.7 → 172.21.0.5   OpcUa 133 UA Secure Conversation Message: DeleteSubscriptionsRequest
+  113 3.115884579   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [ACK] Seq=4724 Ack=3770 Win=65536 Len=0 TSval=1125988799 TSecr=3057506674
+  114 3.119139931   172.21.0.5 → 172.21.0.7   OpcUa 130 UA Secure Conversation Message: DeleteSubscriptionsResponse
+  115 3.121406399   172.21.0.7 → 172.21.0.5   OpcUa 155 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsRequest
+  116 3.122341226   172.21.0.5 → 172.21.0.7   OpcUa 142 UA Secure Conversation Message: TranslateBrowsePathsToNodeIdsResponse
+  117 3.127681939   172.21.0.7 → 172.21.0.5   OpcUa 163 UA Secure Conversation Message: WriteRequest
+  118 3.134059511   172.21.0.5 → 172.21.0.7   OpcUa 130 UA Secure Conversation Message: WriteResponse
+  119 3.135789263   172.21.0.7 → 172.21.0.5   OpcUa 159 UA Secure Conversation Message: ReadRequest
+  120 3.136571616   172.21.0.5 → 172.21.0.7   OpcUa 156 UA Secure Conversation Message: ReadResponse
+  121 3.137776611   172.21.0.7 → 172.21.0.5   OpcUa 163 UA Secure Conversation Message: WriteRequest
+  122 3.138623794   172.21.0.5 → 172.21.0.7   OpcUa 130 UA Secure Conversation Message: WriteResponse
+  123 3.140722082   172.21.0.7 → 172.21.0.5   OpcUa 126 UA Secure Conversation Message: CloseSessionRequest
+  124 3.141475008   172.21.0.5 → 172.21.0.7   OpcUa 118 UA Secure Conversation Message: CloseSessionResponse
+  125 3.142927329   172.21.0.7 → 172.21.0.5   OpcUa 125 CloseSecureChannel message: CloseSecureChannelRequest
+  126 3.143400494   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [FIN, ACK] Seq=4265 Ack=5134 Win=64512 Len=0 TSval=3057506727 TSecr=1125988825
+  127 3.143513354   172.21.0.5 → 172.21.0.7   TCP 66 4840 → 57514 [FIN, ACK] Seq=5134 Ack=4266 Win=65536 Len=0 TSval=1125988827 TSecr=3057506726
+  128 3.143574312   172.21.0.7 → 172.21.0.5   TCP 66 57514 → 4840 [ACK] Seq=4266 Ack=5135 Win=64512 Len=0 TSval=3057506727 TSecr=1125988827

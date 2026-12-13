@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from datetime import datetime, timezone
 from importlib import resources
 
 import psycopg
@@ -18,7 +19,7 @@ import psycopg
 from gateway import config
 from gateway.backoff import Backoff
 from gateway.hub import Hub
-from gateway.model import Sample, SourceEvent
+from gateway.model import AlarmTransition, ProcessEvent, Sample, SourceEvent
 
 log = logging.getLogger("gateway.store")
 
@@ -27,6 +28,22 @@ INSERT_SAMPLE = (
     "VALUES (%s, %s, %s, %s, %s, %s)"
 )
 INSERT_EVENT = "INSERT INTO source_events (ts, device, state, detail) VALUES (%s, %s, %s, %s)"
+# Abrir es idempotente: el índice único parcial impide dos alarmas activas iguales (reenvío tras un fallo).
+RAISE_ALARM = (
+    "INSERT INTO alarms (device, variable, rule, severity, state, opened_ts, opened_value, detail) "
+    "VALUES (%s, %s, %s, %s, 'active', %s, %s, %s) "
+    "ON CONFLICT (device, variable, rule) WHERE state = 'active' DO NOTHING"
+)
+# Cerrar también: si ya está cerrada no actualiza ninguna fila.
+CLEAR_ALARM = (
+    "UPDATE alarms SET state = 'cleared', cleared_ts = %s, cleared_value = %s, "
+    "detail = CASE WHEN %s = '' THEN detail ELSE detail || ' | ' || %s END "
+    "WHERE device = %s AND variable = %s AND rule = %s AND state = 'active'"
+)
+INSERT_PROCESS_EVENT = (
+    "INSERT INTO process_events (ts, device, variable, old_value, new_value, detail) VALUES (%s, %s, %s, %s, %s, %s)"
+)
+ACTIVE_ALARMS = "SELECT device, variable, rule FROM alarms WHERE state = 'active'"
 UPSERT_VARIABLE = (
     "INSERT INTO variables (device, variable, unit, description) VALUES (%s, %s, %s, %s) "
     "ON CONFLICT (device, variable) DO UPDATE SET unit = EXCLUDED.unit, description = EXCLUDED.description"
@@ -38,9 +55,11 @@ def _row(s: Sample) -> tuple:
 
 
 class Store:
-    def __init__(self, hub: Hub, settings: config.Settings) -> None:
+    def __init__(self, hub: Hub, settings: config.Settings, engine=None) -> None:  # noqa: ANN001
         self._hub = hub
         self._s = settings
+        self._engine = engine
+        self._restored = False  # las alarmas activas se restauran UNA vez; luego manda la memoria del motor
         self.connected = False
         self.written = 0
         self.last_flush_monotonic = 0.0
@@ -78,6 +97,14 @@ class Store:
         ]
         async with conn.cursor() as cur:
             await cur.executemany(UPSERT_VARIABLE, rows)
+        if self._engine is not None and not self._restored:
+            async with conn.cursor() as cur:
+                await cur.execute(ACTIVE_ALARMS)
+                active = [tuple(row) for row in await cur.fetchall()]
+            self._engine.restore(active, now=datetime.now(timezone.utc))
+            self._restored = True
+            if active:
+                log.info("restauradas %d alarmas activas desde la base de datos", len(active))
 
     async def _flush_loop(self, conn: psycopg.AsyncConnection) -> None:
         try:
@@ -91,8 +118,10 @@ class Store:
             raise
 
     async def _flush_all(self, conn: psycopg.AsyncConnection) -> None:
-        while len(self._hub.samples) or self._hub.events:
+        while len(self._hub.samples) or self._hub.events or self._hub.transitions or self._hub.process_events:
             await self._flush_events(conn)
+            await self._flush_alarms(conn)
+            await self._flush_process_events(conn)
             await self._flush_samples(conn)
         self.last_flush_monotonic = time.monotonic()
 
@@ -119,4 +148,38 @@ class Store:
                 await cur.executemany(INSERT_EVENT, [(e.ts, e.device, e.state, e.detail) for e in events])
         except BaseException:
             self._hub.events.extendleft(reversed(events))
+            raise
+
+    async def _flush_alarms(self, conn: psycopg.AsyncConnection) -> None:
+        items: list[AlarmTransition] = []
+        while self._hub.transitions:
+            items.append(self._hub.transitions.popleft())
+        if not items:
+            return
+        try:
+            async with conn.transaction(), conn.cursor() as cur:
+                for t in items:  # en orden: una apertura seguida de su cierre debe aplicarse así
+                    if t.kind == "raise":
+                        await cur.execute(RAISE_ALARM, (t.device, t.variable, t.rule, t.severity, t.ts, t.value, t.detail))
+                    else:
+                        await cur.execute(
+                            CLEAR_ALARM, (t.ts, t.value, t.detail, t.detail, t.device, t.variable, t.rule)
+                        )
+        except BaseException:
+            self._hub.transitions.extendleft(reversed(items))
+            raise
+
+    async def _flush_process_events(self, conn: psycopg.AsyncConnection) -> None:
+        items: list[ProcessEvent] = []
+        while self._hub.process_events:
+            items.append(self._hub.process_events.popleft())
+        if not items:
+            return
+        try:
+            async with conn.transaction(), conn.cursor() as cur:
+                await cur.executemany(
+                    INSERT_PROCESS_EVENT, [(e.ts, e.device, e.variable, e.old_value, e.new_value, e.detail) for e in items]
+                )
+        except BaseException:
+            self._hub.process_events.extendleft(reversed(items))
             raise

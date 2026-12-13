@@ -38,3 +38,35 @@ CREATE TABLE IF NOT EXISTS source_events (
 );
 
 CREATE INDEX IF NOT EXISTS source_events_device_ts ON source_events (device, ts DESC);
+
+-- Alarmas con ciclo de vida: se abren, quedan activas y se cierran. Una fila por aparición.
+--   variable = '*' cuando afecta al dispositivo entero (rule = 'comm_loss').
+CREATE TABLE IF NOT EXISTS alarms (
+    id            bigserial PRIMARY KEY,
+    device        text        NOT NULL,
+    variable      text        NOT NULL,
+    rule          text        NOT NULL,
+    severity      text        NOT NULL CHECK (severity IN ('warning', 'critical')),
+    state         text        NOT NULL CHECK (state IN ('active', 'cleared')),
+    opened_ts     timestamptz NOT NULL,
+    cleared_ts    timestamptz,
+    opened_value  double precision,
+    cleared_value double precision,
+    detail        text        NOT NULL DEFAULT ''
+);
+
+-- Como máximo UNA alarma activa por (dispositivo, variable, regla): hace idempotente la apertura.
+CREATE UNIQUE INDEX IF NOT EXISTS alarms_one_active ON alarms (device, variable, rule) WHERE state = 'active';
+CREATE INDEX IF NOT EXISTS alarms_opened_ts ON alarms (opened_ts DESC);
+
+-- Cambios de estado del proceso (bomba en marcha / parada, modo automático / manual…). No son alarmas.
+CREATE TABLE IF NOT EXISTS process_events (
+    ts        timestamptz NOT NULL,
+    device    text        NOT NULL,
+    variable  text        NOT NULL,
+    old_value double precision NOT NULL,
+    new_value double precision NOT NULL,
+    detail    text        NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS process_events_device_ts ON process_events (device, variable, ts DESC);

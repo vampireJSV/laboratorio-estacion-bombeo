@@ -43,6 +43,35 @@ class Sample:
 
 
 @dataclass(frozen=True, slots=True)
+class AlarmTransition:
+    """Apertura ("raise") o cierre ("clear") de una alarma.
+
+    ``variable`` es "*" cuando la alarma afecta al dispositivo entero (pérdida de comunicación).
+    """
+
+    ts: datetime
+    kind: str  # "raise" | "clear"
+    device: str
+    variable: str
+    rule: str
+    severity: str  # "warning" | "critical"
+    value: float | None
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessEvent:
+    """Cambio de estado del proceso (p. ej. bomba parada → en marcha). No es una alarma."""
+
+    ts: datetime
+    device: str
+    variable: str
+    old_value: float
+    new_value: float
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class SourceEvent:
     """Cambio de estado de comunicación de un dispositivo."""
 

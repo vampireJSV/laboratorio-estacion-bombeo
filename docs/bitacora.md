@@ -117,3 +117,45 @@ _(a rellenar: qué decisiones de diseño aprobaste o cambiaste; qué probaste t�
   (eventos, `no_comm` en todas las variables, datos en vivo de los demás, mismo proceso con `StartedAt` idéntico,
   filas dentro del hueco de la caída de la BD, 0 descartadas).
 - 44 pruebas unitarias; verificación manual de valores en la base de datos.
+
+## Fase 3 — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+### Delegado al agente
+- Diseño del motor de alarmas (`gateway/gateway/alarms.py`), reglas como datos en `config.py`, persistencia en el almacén,
+  esquema SQL (`alarms`, `process_events`) y 37 pruebas nuevas (81 en total en el gateway).
+- Script de inyección de fallos `scripts/fase3_alarms.sh` y `docs/fase3-alarmas.md`.
+
+### Hecho / decidido a mano
+_(a rellenar: qué límites y retardos aprobaste o cambiaste, y si pruebas algún escenario a mano)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Alarmas "fantasma" tras reiniciar el gateway (fallo real de diseño).** Al diseñar la prueba de persistencia razoné que
+   fuentes y base de datos se conectan en paralelo: si el dispositivo se declara `up` *antes* de que se restauren las
+   alarmas activas, esa notificación (que no se repite) se pierde y la `comm_loss` restaurada quedaba **activa para
+   siempre** con el dispositivo conectado. *Reproducido* con un guion de 6 líneas antes de arreglar nada. *Arreglo:*
+   `restore(..., now)` reconcilia con el estado actual del dispositivo. Cubierto con 3 pruebas unitarias.
+2. **Mi primera demostración del fallo estaba mal.** Llamé dos veces a `on_source_state("up")`, y el `Hub` real nunca lo
+   hace (es idempotente); con eso el "fallo" no se reproducía. Lo detecté al ver que el resultado contradecía mi razonamiento
+   y lo repetí con el comportamiento real.
+3. **Un test mío con la expectativa equivocada** (esperaba 3 muestras, eran 2). El código estaba bien; se corrigió el test.
+4. **Desconfianza ante los tests verdes a la primera.** Las 30 pruebas del motor pasaron sin fallar nunca, así que se
+   introdujeron 8 errores deliberados en una copia (sin histéresis, sin retardo, sin deduplicar, `bad` como fresco, etc.):
+   **las pruebas detectaron los 8**.
+5. **Aislamiento de fallos añadido por previsión:** un error en la lógica de alarmas no debe interrumpir la adquisición.
+   Las llamadas al motor desde el `Hub` están protegidas y hay una prueba con un motor que lanza excepciones.
+
+### Decisiones de diseño que conviene poder defender
+- **OPC UA excluido de la regla `stale`** porque solo avisa de cambios (hallazgo de la fase 2): su pérdida de señal se
+  detecta por el estado de la conexión. En un servidor real habría que revisarlo.
+- **Una alarma activa se mantiene si el dato pasa a `bad`/`no_comm`:** no se puede afirmar que el problema haya desaparecido.
+- **`stale` y `comm_loss` no se acumulan:** la segunda sustituye a la primera ("superada por pérdida de comunicación").
+- Cambios de estado como **eventos de proceso, no alarmas**.
+
+### Cómo se validó
+- 81 pruebas unitarias + 8 mutaciones detectadas.
+- `scripts/fase3_alarms.sh`: 2 ejecuciones seguidas, ambas completas (A nivel alto, B pérdida de comunicación, C persistencia,
+  D sensor colgado corto y largo). Cada afirmación se comprueba en la base de datos.
+- Honestidad sobre el alcance: la prueba depende de tiempos reales y solo se ha repetido 2 veces; `level_low`,
+  `pressure_high`, `temperature_high` y `stale` de Modbus solo están probados con pruebas unitarias.

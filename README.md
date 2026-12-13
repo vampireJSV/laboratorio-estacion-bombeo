@@ -13,7 +13,7 @@ sobre una planta **ficticia**: una estación de bombeo de agua con depósito.
 | 0 | `docker compose up` levanta 3 simuladores y la base de datos | **Hecha** (ver [Verificación](#verificación)) |
 | 1 | Protocolos a mano + capturas anotadas | **Hecha** con TShark; ver [`docs/fase1-protocolos.md`](docs/fase1-protocolos.md). Sin Wireshark gráfico ni cliente OPC UA externo |
 | 2 | Gateway de adquisición y almacenamiento | **Hecha**; resiliencia verificada con `scripts/fase2_resilience.sh`. Ver [`docs/fase2-gateway.md`](docs/fase2-gateway.md) |
-| 3 | Eventos y alarmas | Pendiente |
+| 3 | Eventos y alarmas | **Hecha**; fallos inyectados con `scripts/fase3_alarms.sh` (2 ejecuciones OK). Ver [`docs/fase3-alarmas.md`](docs/fase3-alarmas.md) |
 | 4 | Interfaz web en tiempo real | Pendiente |
 | 5 | Pruebas de integración y de fallo | Pendiente (hay pruebas unitarias de decodificación) |
 | 6 | Medidas y documentación final | Pendiente |
@@ -27,6 +27,7 @@ Los datos se pueden ver con `docker compose exec timescaledb psql -U lab -d lab`
 docker compose up -d --build     # primera vez: construye 3 imágenes
 scripts/smoke.sh                 # pruebas unitarias + salud + un dato real por protocolo + datos en la BD
 scripts/fase2_resilience.sh      # (opcional, unos minutos) provoca caídas y comprueba la recuperación
+scripts/fase3_alarms.sh          # (opcional, 4-5 min) inyecta fallos y comprueba que las alarmas salen y se cierran
 docker compose logs -f           # ver qué hacen los simuladores
 docker compose down              # parar (añade -v para borrar también la base de datos)
 ```
@@ -111,8 +112,11 @@ simulators/
 gateway/                  # gateway de adquisición (Python): fuentes, modelo común, almacén, pruebas
 scripts/smoke.sh          # verificación rápida: pruebas, salud, un dato por protocolo, datos en la BD
 scripts/fase2_resilience.sh  # para y reinicia fuentes y BD; comprueba la recuperación en la base de datos
+scripts/fase3_alarms.sh   # inyecta fallos (nivel alto, caídas, sensor colgado) y comprueba las alarmas en la BD
 labs/fase1/              # ejercicios manuales por protocolo + capture.sh / decode.sh (TShark en contenedor)
 docs/fase1-protocolos.md  # los tres protocolos explicados con las capturas anotadas
+docs/fase2-gateway.md     # diseño del gateway, calidad por protocolo, límites
+docs/fase3-alarmas.md     # motor de alarmas: reglas, ciclo de vida, resultados de la inyección de fallos
 docs/capturas/            # .pcapng (abribles con Wireshark) y la salida de cada ejercicio
 docs/bitacora.md          # qué se hizo, qué falló y cómo se verificó
 ```
@@ -163,6 +167,12 @@ Fase 2 (2026-12-13): `scripts/fase2_resilience.sh` pasa completo. Se paran y rei
 los sensores MQTT (`kill -9`), el broker y la base de datos (20 s); en cada caso se comprueba en la base de datos que se
 registra la caída (`no_comm`), los demás dispositivos siguen recibiendo datos, el gateway es el mismo proceso sin
 reinicios, y tras volver hay datos en vivo y (BD) 0 muestras descartadas. 44 pruebas unitarias del gateway.
+
+Fase 3 (2026-12-13): `scripts/fase3_alarms.sh` pasó completo en 2 ejecuciones seguidas. Se fuerza un nivel alto por Modbus
+(histéresis comprobada: abre a ~91 %, cierra a ~85 %), se para el servidor OPC UA (`comm_loss` a los 5 s), se reinicia el
+gateway con una alarma activa (se restaura y se cierra sola) y se cuelgan los sensores MQTT con `docker pause`
+(`stale` primero y `comm_loss` después). 81 pruebas unitarias del gateway; 8 mutaciones deliberadas del motor, todas detectadas.
+Quedan solo con pruebas unitarias: `level_low`, `pressure_high`, `temperature_high` y `stale` de Modbus.
 
 Lo que **no** está verificado todavía: ningún cliente externo ajeno a las librerías de Python (UaExpert u otro cliente
 OPC UA gráfico) ni Wireshark con interfaz gráfica. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.

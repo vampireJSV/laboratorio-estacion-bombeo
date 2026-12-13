@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from gateway.alarms import AlarmConfig, ThresholdRule
 from gateway.decoders import ModbusVar
 
 # Catálogo común: nombre normalizado -> (unidad, descripción). Es lo que verá la interfaz.
@@ -64,6 +65,39 @@ MQTT_TOPICS: dict[str, str] = {  # sufijo del topic -> variable normalizada
     "flow_in": "flow_in",
     "pump_running": "pump_running",
 }
+
+
+# --- Alarmas -----------------------------------------------------------------------------------
+# Rango normal del simulador: nivel 30–70 %, presión ~0,8 bar (bomba parada) o ~4,5 bar (en marcha),
+# temperatura 16–23 °C. Los límites se eligen fuera de ese rango normal.
+THRESHOLDS: tuple[ThresholdRule, ...] = (
+    ThresholdRule("level_high", "level", "high", limit=90.0, hysteresis=5.0, severity="critical", on_delay_s=3.0),
+    ThresholdRule("level_low", "level", "low", limit=15.0, hysteresis=5.0, severity="warning", on_delay_s=3.0),
+    ThresholdRule("pressure_high", "pressure", "high", limit=6.0, hysteresis=0.5, severity="critical", on_delay_s=3.0),
+    ThresholdRule("temperature_high", "temperature", "high", limit=30.0, hysteresis=2.0, severity="warning", on_delay_s=10.0),
+)
+
+# Variables cuyo CAMBIO se registra como evento de proceso (no son alarmas).
+STATE_VARIABLES = frozenset({"pump_running", "auto_mode"})
+
+# Tiempo máximo sin dato válido, solo para fuentes que envían de forma PERIÓDICA:
+#   Modbus: sondeo cada 1 s  -> 5 s.      MQTT: el sensor publica cada 2 s -> 10 s.
+# OPC UA NO se incluye a propósito: solo avisa de cambios, y "sin datos" es normal (lo cubre comm_loss).
+STALE_AFTER_S: dict[str, dict[str, float]] = {
+    MODBUS_DEVICE: {v.name: 5.0 for v in MODBUS_VARS},
+    MQTT_DEVICE: {name: 10.0 for name in MQTT_TOPICS.values()},
+}
+
+COMM_LOSS_DELAY_S = 5.0  # una caída más corta (microcorte) no genera alarma
+
+
+def alarm_config() -> AlarmConfig:
+    return AlarmConfig(
+        thresholds=THRESHOLDS,
+        stale_after_s=STALE_AFTER_S,
+        comm_loss_delay_s=COMM_LOSS_DELAY_S,
+        state_variables=STATE_VARIABLES,
+    )
 
 
 def catalog() -> dict[str, list[str]]:

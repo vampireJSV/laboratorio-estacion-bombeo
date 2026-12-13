@@ -13,9 +13,11 @@ import os
 import signal
 import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
 from pathlib import Path
 
 from gateway import config
+from gateway.alarms import AlarmEngine
 from gateway.backoff import Backoff
 from gateway.hub import Hub
 from gateway.sources import modbus, mqtt, opcua
@@ -51,6 +53,13 @@ async def heartbeat(path: str) -> None:
         await asyncio.sleep(HEARTBEAT_S)
 
 
+async def alarm_clock(hub: Hub) -> None:
+    """Reloj del motor de alarmas: vencen retardos y se detectan silencios aunque no lleguen muestras."""
+    while True:
+        await asyncio.sleep(1.0)
+        hub.tick(datetime.now(timezone.utc))
+
+
 async def stats(hub: Hub, store: Store) -> None:
     last_written, last_t = 0, time.monotonic()
     while True:
@@ -59,22 +68,25 @@ async def stats(hub: Hub, store: Store) -> None:
         rate = (store.written - last_written) / (now - last_t)
         last_written, last_t = store.written, now
         log.info(
-            "estado: bd=%s escritas=%d (%.1f/s) en_buffer=%d descartadas=%d dispositivos=%s",
+            "estado: bd=%s escritas=%d (%.1f/s) en_buffer=%d descartadas=%d alarmas_activas=%d dispositivos=%s",
             "ok" if store.connected else "CAÍDA", store.written, rate, len(hub.samples), hub.samples.dropped,
-            dict(hub.state),
+            len(hub.engine_active()), dict(hub.state),
         )
 
 
 async def amain() -> None:
     settings = config.Settings.from_env()
     hub = Hub(config.catalog(), buffer_size=settings.buffer_size)
-    store = Store(hub, settings)
+    engine = AlarmEngine(config.alarm_config(), hub.record)
+    hub.attach_engine(engine)
+    store = Store(hub, settings, engine)
 
     tasks = [
         asyncio.create_task(supervise("almacén", store.run), name="store"),
         asyncio.create_task(supervise("modbus", lambda: modbus.run(settings, hub)), name="modbus"),
         asyncio.create_task(supervise("opcua", lambda: opcua.run(settings, hub)), name="opcua"),
         asyncio.create_task(supervise("mqtt", lambda: mqtt.run(settings, hub)), name="mqtt"),
+        asyncio.create_task(alarm_clock(hub), name="alarms"),
         asyncio.create_task(heartbeat(settings.health_file), name="heartbeat"),
         asyncio.create_task(stats(hub, store), name="stats"),
     ]

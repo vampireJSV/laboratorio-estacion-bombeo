@@ -265,12 +265,13 @@ _(a rellenar: si ejecutaste `scripts/test_all.sh` tú mismo y qué viste; qué d
    llamar a `127.0.0.1`, así que la comprobación nunca llegaba a ejercitarse. Se rehízo desde una página del mismo origen.
 3. **Una mutación que no mutaba nada:** un `sed` mal escrito no cambió el código y parecía una mutación «no detectada». Se descartó
    por ser un error de la prueba; las 6 mutaciones efectivas sí se detectaron.
-4. **Mi propia comprobación de «hecho» fallaba antes de empezar:** al esperar el fin del ejecutor busqué la palabra `RESULTADO` en la
+4. **Atribuí mal una cifra:** al documentar la latencia tomé el resumen del segundo bloque del log (OPC UA, máx 494 ms) como si fuera el de Modbus. Lo detecté al releer el log antes de dar la cifra por buena; Modbus fue 971 ms.
+5. **Mi propia comprobación de «hecho» fallaba antes de empezar:** al esperar el fin del ejecutor busqué la palabra `RESULTADO` en la
    salida, que también imprime `audit_wire.py` en una etapa intermedia; la espera terminó antes de tiempo. Corregido buscando la línea final exacta.
 
 ### Hallazgos
 - La ejecución completa (10 etapas) pasa en ≈ 13 min; la rápida (7 etapas), en ≈ 2 min.
-- La latencia Modbus **varía entre ejecuciones** (máx 988 ms en una medida anterior; 494 ms en esta). No se puede afirmar «siempre < 1 s».
+- La latencia Modbus queda **al borde de 1 s** en las dos ejecuciones (máx 988 y 971 ms; la mediana pasó de 294 a 531 ms). No se puede afirmar «siempre < 1 s». OPC UA: máx 480 y 494 ms.
 - `pressure_high` y `temperature_high` **no se pueden provocar** con los simuladores: solo tienen prueba unitaria sobre la configuración real.
 
 ### Cómo se validó
@@ -278,3 +279,31 @@ _(a rellenar: si ejecutaste `scripts/test_all.sh` tú mismo y qué viste; qué d
 - Mutaciones de la configuración de alarmas: 6 efectivas, 6 detectadas. Controles negativos de la interfaz y del raw contra el cable.
 - **No verificado:** que funcione en un CI real (no hay); repetibilidad del ejecutor completo (se ejecutó una vez entero); tasa de falsos
   fallos en una máquina cargada; OPC UA contra el cable; navegadores distintos de Chromium.
+
+## Fase 6 — Medidas y documentación final — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+### Delegado al agente
+- `scripts/measure_resources.py` (CPU, memoria y ritmo de muestras con el método en el propio script), `docs/fase6-medidas.md`,
+  actualización del README y la prueba de arranque «desde cero» en un clon limpio.
+
+### Hecho / decidido a mano
+_(a rellenar: si seguiste tú el README desde cero en otra máquina o directorio y qué te encontraste; qué cifras te parecen defendibles y cuáles no; tu resumen para Arisnova)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Cifra mal atribuida (corregida en este commit):** en la documentación de la fase 5 puse «494 ms» como máximo de Modbus; era el de OPC UA. Se
+   detectó al releer el log de la etapa antes de copiar las cifras a la fase 6. Modbus fue 971 ms.
+2. **Una medida «sin clientes» imposible:** al medir ya había 2 clientes web abiertos (no míos). No se les cerró para no tocar el entorno;
+   la medida se declara con ese contexto y el escenario B es «+3 clientes», no «con y sin».
+3. **Una excepción en mi propio script de medida** (`/api/state` devuelve una lista, no un diccionario), vista en la primera ejecución.
+
+### Hallazgos
+- 19 variables, 17,5 muestras/s, 0 descartadas en dos ventanas de 99 s.
+- Los 6 servicios suman ≈ 47 % de un núcleo y ≈ 301 MiB; el gateway, ≈ 4–6 % y ≈ 50 MiB.
+- El README funciona desde un clon limpio con otros puertos (`up -d --build` + `smoke.sh` todo OK).
+
+### Cómo se validó
+- `scripts/measure_resources.py` (dos escenarios, 20 lecturas cada uno); clon limpio con `COMPOSE_PROJECT_NAME` y puertos alternativos, `smoke.sh`, `down -v`.
+- **No verificado:** variabilidad entre ejecuciones de CPU/memoria (una ejecución por escenario); picos de 75–100 % en simuladores (real o ruido de `docker stats`);
+  primera construcción sin caché de Docker; otra máquina o sistema operativo; lectura del README por una persona que no lo escribió.

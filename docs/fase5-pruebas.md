@@ -67,7 +67,7 @@ Interfaz en navegador (JavaScript)               OK          27s
 Interfaz: control negativo                       OK          35s
 Raw del gateway contra el cable (TShark)         OK          17s
 Raw contra el cable: control negativo            OK          12s
-Latencia simulador -> interfaz                   OK          75s   15/15 < 1 s (máx 494 ms en esta ejecución)
+Latencia simulador -> interfaz                   OK          75s   15/15 < 1 s por protocolo (máx Modbus 971 ms, OPC UA 494 ms)
 Resiliencia: caídas de fuentes, broker y BD      OK         129s
 Alarmas: inyección de fallos (A-F)               OK         495s
 10 correctas, 0 fallidas, 0 omitidas en 803 s
@@ -95,6 +95,6 @@ Total de pruebas unitarias: **157** (25 + 132).
   están cubiertas por `test_config_alarms.py`, no por el sistema completo.
 - El JavaScript solo tiene la prueba de navegador (Chromium); no hay pruebas unitarias de funciones sueltas ni otros navegadores.
 - OPC UA no se contrasta contra el cable (solo Modbus y MQTT).
-- La latencia Modbus varía entre ejecuciones (máx 988 ms en una medida anterior, 494 ms en esta): con sondeo de 1 s el máximo
-  teórico es ≈ 1 s + lectura, así que el criterio «< 1 s» se cumple **sin garantía**. El umbral de fallo de 1,5 s solo detecta regresiones claras.
+- La latencia Modbus queda **al borde** del criterio en las dos ejecuciones (máx 988 y 971 ms): con sondeo de 1 s el máximo
+  teórico es ≈ 1 s + lectura, así que «< 1 s» se cumple **sin garantía** y podría fallar en otra ejecución. El umbral de fallo de 1,5 s solo detecta regresiones claras.
 - Las etapas 8–10 dependen de tiempos reales (espera de alarmas, reinicios); en una máquina muy cargada podrían dar falsos fallos. No se ha medido su tasa de falsos fallos con ejecuciones repetidas del ejecutor único; los escenarios A–D se ejecutaron varias veces por separado.

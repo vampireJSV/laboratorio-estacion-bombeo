@@ -61,6 +61,7 @@ El tiempo simulado va **60× más rápido** que el real (`SIM_TIME_SCALE=60`), a
 | `scripts/fase3_alarms.sh` | Inyecta fallos (nivel alto y bajo, simulador caído, sensor colgado, reinicio del gateway, error de protocolo) y comprueba las alarmas | 8 min |
 | `scripts/fase4_latency.py` | Mide el retardo «cambio en el simulador → llega a la interfaz» (Modbus y OPC UA) | ~1 min |
 | `scripts/ui_check.mjs` | Prueba automática de la interfaz en Chromium sin pantalla (Node 22+). `--selftest` es un control negativo | ~30 s |
+| `scripts/measure_resources.py` | Mide CPU y memoria de los contenedores y el ritmo de muestras (método en el propio script) | ~3 min |
 | `scripts/audit_wire.py` | Contrasta lo que dice el gateway con el tráfico real de la red (TShark en contenedor). `--selftest` es un control negativo | ~20 s |
 | `scripts/screenshot.mjs` | Herramienta opcional: captura de la interfaz con Chromium (Node 22+) | — |
 
@@ -103,7 +104,7 @@ docker compose exec modbus-plc python -c "from pymodbus.client import ModbusTcpC
 | 3 | Eventos y alarmas | **Hecha** ([`docs/fase3-alarmas.md`](docs/fase3-alarmas.md)) |
 | 4 | Interfaz web en tiempo real (+ auditoría del flujo) | **Hecha** ([`docs/fase4-interfaz.md`](docs/fase4-interfaz.md), [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md)) |
 | 5 | Pruebas de integración y de fallo | **Hecha** ([`docs/fase5-pruebas.md`](docs/fase5-pruebas.md)): 157 pruebas unitarias, pruebas de integración, de fallo y de navegador con un ejecutor único (`scripts/test_all.sh`); **sin CI** |
-| 6 | Medidas y documentación final | **En curso**: README, latencia y captura hechos; **faltan CPU y memoria** |
+| 6 | Medidas y documentación final | **Hecha** ([`docs/fase6-medidas.md`](docs/fase6-medidas.md)): variables, ritmo, latencia, CPU y memoria con método; README comprobado desde un clon limpio |
 
 ## Qué se ha medido y cómo
 
@@ -119,7 +120,8 @@ Todo en una sola máquina, sin carga adicional, el 2026-12-13. Son medidas de es
 | Raw del gateway vs cable | Modbus 40/40 y MQTT 26/26 idénticos | `scripts/audit_wire.py`, 10 s de tráfico real; con `--selftest` detecta un valor falseado |
 | Resiliencia | 5 fuentes/servicios parados y reiniciados; BD parada 20 s: 0 muestras descartadas del buffer | `scripts/fase2_resilience.sh` |
 | Alarmas | `level_high` abre a ≈ 91 % y cierra a ≈ 85 %; `comm_loss` a los 5,0–5,1 s | `scripts/fase3_alarms.sh`, 2 ejecuciones |
-| **CPU y memoria** | **No medidos todavía** | — |
+| CPU y memoria | Los 6 servicios suman ≈ 47 % de **un** núcleo y ≈ 301 MiB; el gateway, ≈ 4–6 % y ≈ 50 MiB (con 17,5 muestras/s) | `scripts/measure_resources.py`: 20 lecturas de `docker stats` en 99 s; una ejecución por escenario, con 2–5 clientes web abiertos |
+| README desde cero | Clon limpio + otros puertos: `up -d --build` en 9 s (caché de Docker presente) y `smoke.sh` todo OK | Hecha por quien escribió el README, en la misma máquina |
 
 Con sondeo Modbus de 1 s el criterio «menos de un segundo» se cumple pero **al borde** y no se puede garantizar: el retardo
 máximo teórico es el periodo de sondeo más el tiempo de lectura.
@@ -231,7 +233,7 @@ docs/                       # fase1…fase4, auditoria-flujo, bitacora; capturas
 **De la verificación**
 - **No hay CI**: `scripts/test_all.sh` es un ejecutor local con código de salida, pero no se ejecuta solo en cada cambio.
 - No se ha usado Wireshark gráfico ni un cliente OPC UA externo (p. ej. UaExpert): todo se verificó con las librerías de Python y TShark. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.
-- Las medidas son de una sola máquina y con muestras pequeñas (n = 15 en la latencia).
+- Las medidas son de una sola máquina y con muestras pequeñas (n = 15 en la latencia; una ejecución de 99 s para CPU y memoria). La latencia Modbus queda al borde de 1 s en dos ejecuciones (máx 988 y 971 ms).
 
 ## Documentación
 
@@ -242,5 +244,6 @@ docs/                       # fase1…fase4, auditoria-flujo, bitacora; capturas
 | [`docs/fase3-alarmas.md`](docs/fase3-alarmas.md) | Motor de alarmas: reglas, ciclo de vida, resultados de la inyección de fallos |
 | [`docs/fase4-interfaz.md`](docs/fase4-interfaz.md) | Interfaz: qué se ve, arquitectura, retardo medido, límites |
 | [`docs/fase5-pruebas.md`](docs/fase5-pruebas.md) | Ejecutor único, qué cubre cada etapa, cómo se comprobó que las pruebas pueden fallar, límites |
+| [`docs/fase6-medidas.md`](docs/fase6-medidas.md) | Medidas con su método: ritmo, latencia, CPU y memoria, prueba desde un clon limpio |
 | [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md) | Las tres capas de dato, ejemplos reales, cómo contrastar con el cable |
 | [`docs/bitacora.md`](docs/bitacora.md) | Qué se hizo, qué falló y cómo se verificó, fase a fase |

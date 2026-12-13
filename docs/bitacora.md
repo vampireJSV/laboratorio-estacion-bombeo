@@ -3,9 +3,23 @@
 Registro de qué se delegó, qué falló y cómo se verificó. Es la materia prima del resumen final.
 Los tiempos reales los anota la persona que ejecuta el proyecto: aquí solo se escribe lo medido.
 
+**Cómo se midió el tiempo.** A partir de las marcas de tiempo de la conversación con Claude Code (13-12-2026, sesión de 16:24 a 19:08).
+Por cada mensaje de la persona: *revisión* = tiempo entre que Claude termina de responder y la persona envía su siguiente mensaje
+(la persona lo describe como el tiempo que pasó mirando la información y viendo el funcionamiento); *espera* = tiempo que Claude
+estuvo trabajando. Los tramos se asignan a la fase según qué mensajes caen dentro; **precisión de ± 1–2 min por tramo**, y las fases
+0–1 y 5–6 no se pueden separar porque no hay mensajes entre ellas. No incluye nada hecho fuera de la conversación (p. ej. antes de las 16:24) ni
+lo que la persona haya mirado mientras Claude trabajaba.
+
+**Papel de la persona en este proyecto.** No tomó decisiones de diseño: las propuso y tomó el agente (Claude Code). La persona usó el
+laboratorio como **experiencia de aterrizaje** sobre los protocolos industriales, los problemas de cohesión entre ellos, las piezas
+técnicas necesarias para reunir la información (adquisición, normalización, almacenamiento, alarmas, interfaz) y el funcionamiento
+básico del conjunto. Su trabajo fue **repasar lo construido para entenderlo**: cómo funciona, por qué se montó así y por qué se
+comporta como se comporta. En cada fase, «Hecho / decidido a mano» recoge solo lo que consta de la persona: sus peticiones y lo que
+revisó. **No se registra qué comandos ejecutó por su cuenta ni cuánto entendió de cada parte**, y no se debe suponer.
+
 ## Fase 0 — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 15 min de revisión + ≈ 11 min de espera (16:24–16:49)
 
 ### Delegado al agente
 - Estructura del repositorio, `docker-compose.yml`, Dockerfiles y healthchecks.
@@ -13,7 +27,7 @@ Los tiempos reales los anota la persona que ejecuta el proyecto: aquí solo se e
 - Script de verificación `scripts/smoke.sh` y README.
 
 ### Hecho / decidido a mano
-_(a rellenar: qué decisiones tomaste tú y qué revisaste línea a línea)_
+Sin decisiones de diseño propias. Repaso de lo creado (simuladores, mapa de variables, `docker compose`) para entender qué es cada pieza y por qué se montó así. No se registra qué ejecutó a mano.
 
 ### Dónde falló el agente y cómo se detectó
 1. **API de pymodbus desactualizada.** El primer servidor Modbus usaba `ModbusSequentialDataBlock(0, …)`,
@@ -42,7 +56,7 @@ Wireshark (disectores de Modbus, OPC UA y MQTT) y un cliente OPC UA gráfico (Ua
 
 ## Fase 1 — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 12 min de revisión + ≈ 7 min de espera (16:49–17:07; incluye explicar la finalidad del proyecto y subir el repositorio)
 
 ### Delegado al agente
 - Tres guiones de ejercicio (`labs/fase1/*_walkthrough.py`), `capture.sh` y `decode.sh`.
@@ -50,7 +64,7 @@ Wireshark (disectores de Modbus, OPC UA y MQTT) y un cliente OPC UA gráfico (Ua
 - Lectura de las capturas, decodificación a mano de las tramas y redacción de `docs/fase1-protocolos.md`.
 
 ### Hecho / decidido a mano
-_(a rellenar: qué ejecutaste tú, qué abriste en Wireshark gráfico, qué entendiste y qué no)_
+Sin decisiones de diseño propias. Pidió que se explicara la **finalidad última** del proyecto («tengo que entender qué hacemos») y repasó los ejercicios por protocolo. Creó el repositorio en GitHub y lo subió la propia persona. No se registra si abrió las capturas en Wireshark ni qué ejecutó a mano.
 
 ### Dónde falló el agente o la herramienta, y cómo se detectó
 1. **Puerto Modbus no estándar.** Con el simulador en el 5020, TShark marcaba todas las tramas Modbus como
@@ -81,7 +95,7 @@ _(a rellenar: qué ejecutaste tú, qué abriste en Wireshark gráfico, qué ente
 
 ## Fase 2 — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 3 min de revisión + ≈ 12 min de espera (17:07–17:22)
 
 ### Delegado al agente
 - Diseño y código del gateway (`gateway/`): modelo común, reglas de calidad, decodificadores, tres fuentes, almacén
@@ -90,7 +104,7 @@ _(a rellenar: qué ejecutaste tú, qué abriste en Wireshark gráfico, qué ente
 - Documentación (`docs/fase2-gateway.md`).
 
 ### Hecho / decidido a mano
-_(a rellenar: qué decisiones de diseño aprobaste o cambiaste; qué probaste tú sin el script)_
+Sin decisiones de diseño propias. Repaso de cómo el gateway reúne tres protocolos distintos en un formato común y los guarda (la parte de **cohesión**). No se registra qué probó a mano.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Falso fallo en mi propio script de pruebas.** La comprobación "hay rastro de la caída de la BD en los logs"
@@ -120,7 +134,7 @@ _(a rellenar: qué decisiones de diseño aprobaste o cambiaste; qué probaste t�
 
 ## Fase 3 — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 3 min de revisión + ≈ 18 min de espera (17:22–17:43; incluye completar la bitácora pedida antes de la fase 4)
 
 ### Delegado al agente
 - Diseño del motor de alarmas (`gateway/gateway/alarms.py`), reglas como datos en `config.py`, persistencia en el almacén,
@@ -128,7 +142,7 @@ _(a rellenar: qué decisiones de diseño aprobaste o cambiaste; qué probaste t�
 - Script de inyección de fallos `scripts/fase3_alarms.sh` y `docs/fase3-alarmas.md`.
 
 ### Hecho / decidido a mano
-_(a rellenar: qué límites y retardos aprobaste o cambiaste, y si pruebas algún escenario a mano)_
+Sin decisiones de diseño propias: los límites y retardos de las alarmas los fijó el agente. Pidió completar la bitácora antes de pasar a la fase siguiente. No se registra si probó algún escenario a mano.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Alarmas "fantasma" tras reiniciar el gateway (fallo real de diseño).** Al diseñar la prueba de persistencia razoné que
@@ -162,7 +176,7 @@ _(a rellenar: qué límites y retardos aprobaste o cambiaste, y si pruebas algú
 
 ## Fase 4 — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 10 min de revisión (de ellos ≈ 7 mirando el panel en funcionamiento y preguntando por él) + ≈ 21 min de espera (17:43–18:13)
 
 ### Delegado al agente
 - Diseño y código de la interfaz: reparto en vivo (`gateway/live.py`), servidor HTTP de solo lectura (`gateway/web.py`),
@@ -170,7 +184,7 @@ _(a rellenar: qué límites y retardos aprobaste o cambiaste, y si pruebas algú
 - 20 pruebas nuevas (101 en el gateway), ampliación de `scripts/smoke.sh`, `scripts/fase4_latency.py` y `docs/fase4-interfaz.md`.
 
 ### Hecho / decidido a mano
-_(a rellenar: qué decidiste tú — p. ej. pedir una interfaz para "ver todo gráficamente" y entender el sistema — y si probaste la interfaz tú mismo, qué viste y qué no entendiste)_
+Sin decisiones de diseño propias. Pidió una interfaz «para ver todo gráficamente y entender mejor lo que está montado». Abrió el panel y preguntó si recoge los datos de todos los sensores, si se puede actuar sobre los elementos y por qué la bomba se muestra separada por protocolo. No se registra qué no entendió.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Apagado bloqueado por los clientes SSE (fallo real).** Al probar el servidor, un test se colgó. La causa: en Python 3.12,
@@ -203,7 +217,7 @@ _(a rellenar: qué decidiste tú — p. ej. pedir una interfaz para "ver todo gr
 
 ## Fase 4b — Auditoría del flujo y datos en crudo — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 5 min de revisión + ≈ 14 min de espera (18:13–18:33; incluye el README)
 
 **Origen:** petición tuya tras ver el panel: «necesito poder auditar el gateway y los datos en RAW […] necesito entender el flujo de los datos».
 Hasta entonces el gateway descartaba lo recibido tras decodificarlo y solo guardaba el dato normalizado.
@@ -214,7 +228,7 @@ Hasta entonces el gateway descartaba lo recibido tras decodificarlo y solo guard
   `scripts/audit_wire.py`, 21 pruebas nuevas (122 en total) y `docs/auditoria-flujo.md`.
 
 ### Hecho / decidido a mano
-_(a rellenar: qué pediste y por qué; si recorriste «seguir un dato» y lanzaste `audit_wire.py` tú mismo; qué entendiste del flujo y qué no)_
+Sin decisiones de diseño propias. Pidió poder **auditar el gateway y los datos en crudo** para entender el flujo de los datos, y preguntó si se guardaban las capturas de pantalla. No se registra si recorrió «seguir un dato» ni si lanzó `audit_wire.py` por su cuenta.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Riesgo de "veneno" en el almacén (previsto) y un fallo real hallado por una prueba.** Guardar la evidencia en `jsonb` implica que un
@@ -247,7 +261,7 @@ _(a rellenar: qué pediste y por qué; si recorriste «seguir un dato» y lanzas
 
 ## Fase 5 — Pruebas de integración y de fallo — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ≈ 4 min de revisión + ≈ 32 min de espera en total para las fases 5 y 6 (18:33–19:08). **No hay mensajes entre ellas**, así que no se puede repartir; en la espera cuenta también el ejecutor completo de pruebas (13 min) y la prueba desde un clon limpio
 
 ### Delegado al agente
 - `scripts/test_all.sh` (ejecutor único con resumen y código de salida), `scripts/ui_check.mjs` (prueba de navegador del panel y de la
@@ -255,7 +269,7 @@ _(a rellenar: qué pediste y por qué; si recorriste «seguir un dato» y lanzas
   escenarios E y F de `fase3_alarms.sh` y `docs/fase5-pruebas.md`.
 
 ### Hecho / decidido a mano
-_(a rellenar: si ejecutaste `scripts/test_all.sh` tú mismo y qué viste; qué decidiste sobre CI; si provocaste algún fallo a mano)_
+Sin decisiones de diseño propias. Pidió hacer las fases 5 y 6 «con commits separados». No se registra si ejecutó `scripts/test_all.sh` por su cuenta ni si provocó algún fallo a mano. La decisión de no tener CI fue del agente y queda como límite declarado.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Tres pruebas nuevas fallaron por errores míos, no del código:** un valor «neutro» (1,0) que en realidad disparaba `level_low`; una
@@ -282,14 +296,14 @@ _(a rellenar: si ejecutaste `scripts/test_all.sh` tú mismo y qué viste; qué d
 
 ## Fase 6 — Medidas y documentación final — 2026-12-13
 
-**Tiempo real dedicado:** _(a rellenar)_
+**Tiempo real dedicado:** ver Fase 5 (se pidieron y se hicieron juntas; ≈ 4 min de revisión + ≈ 32 min de espera en total)
 
 ### Delegado al agente
 - `scripts/measure_resources.py` (CPU, memoria y ritmo de muestras con el método en el propio script), `docs/fase6-medidas.md`,
   actualización del README y la prueba de arranque «desde cero» en un clon limpio.
 
 ### Hecho / decidido a mano
-_(a rellenar: si seguiste tú el README desde cero en otra máquina o directorio y qué te encontraste; qué cifras te parecen defendibles y cuáles no; tu resumen para Arisnova)_
+Sin decisiones de diseño propias. No se registra si siguió el README desde cero por su cuenta (la prueba desde un clon limpio la hizo el agente). Queda pendiente su resumen para Arisnova, que escribe la propia persona.
 
 ### Dónde falló el agente y cómo se detectó
 1. **Cifra mal atribuida (corregida en este commit):** en la documentación de la fase 5 puse «494 ms» como máximo de Modbus; era el de OPC UA. Se

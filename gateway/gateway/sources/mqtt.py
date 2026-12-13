@@ -23,6 +23,7 @@ from gateway import config
 from gateway.hub import Hub
 from gateway.model import Quality, Sample
 from gateway.normalize import parse_mqtt_payload
+from gateway.rawinfo import mqtt_raw
 
 log = logging.getLogger("gateway.mqtt")
 DEVICE = config.MQTT_DEVICE
@@ -46,7 +47,7 @@ async def run(settings: config.Settings, hub: Hub) -> None:
     def on_disconnect(_client, _userdata, _flags, reason_code, _properties):  # noqa: ANN001
         loop.call_soon_threadsafe(hub.source_down, DEVICE, _now(), f"broker desconectado: {reason_code}")
 
-    def handle(topic: str, payload: bytes, retained: bool) -> None:  # en el hilo del bucle
+    def handle(topic: str, payload: bytes, retained: bool, qos: int = 0) -> None:  # en el hilo del bucle
         now = _now()
         if topic == STATUS_TOPIC:
             state = payload.decode("utf-8", errors="replace").strip().lower()
@@ -61,13 +62,13 @@ async def run(settings: config.Settings, hub: Hub) -> None:
         value, source_ts, quality = parse_mqtt_payload(payload, retained, now)
         if quality is Quality.BAD:
             log.warning("payload ilegible en %s: %r", topic, payload[:80])
-        hub.emit(Sample(DEVICE, variable, value, quality, now, source_ts))
+        hub.emit(Sample(DEVICE, variable, value, quality, now, source_ts, raw=mqtt_raw(topic, payload, retained, qos, quality)))
         # Telemetría viva (no retenida) y válida ⇒ el sensor está comunicando.
         if not retained and quality is not Quality.BAD:
             hub.source_up(DEVICE, now, "recibiendo telemetría")
 
     def on_message(_client, _userdata, msg):  # noqa: ANN001
-        loop.call_soon_threadsafe(handle, msg.topic, bytes(msg.payload), bool(msg.retain))
+        loop.call_soon_threadsafe(handle, msg.topic, bytes(msg.payload), bool(msg.retain), int(msg.qos))
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="gateway-acquisition")
     client.reconnect_delay_set(min_delay=1, max_delay=15)

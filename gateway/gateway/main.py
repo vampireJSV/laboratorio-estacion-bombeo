@@ -20,8 +20,10 @@ from gateway import config
 from gateway.alarms import AlarmEngine
 from gateway.backoff import Backoff
 from gateway.hub import Hub
+from gateway.live import LiveState
 from gateway.sources import modbus, mqtt, opcua
 from gateway.store import Store
+from gateway.web import WebServer
 
 log = logging.getLogger("gateway")
 
@@ -80,12 +82,15 @@ async def amain() -> None:
     engine = AlarmEngine(config.alarm_config(), hub.record)
     hub.attach_engine(engine)
     store = Store(hub, settings, engine)
+    live = LiveState()
+    hub.attach_live(live)
 
     tasks = [
         asyncio.create_task(supervise("almacén", store.run), name="store"),
         asyncio.create_task(supervise("modbus", lambda: modbus.run(settings, hub)), name="modbus"),
         asyncio.create_task(supervise("opcua", lambda: opcua.run(settings, hub)), name="opcua"),
         asyncio.create_task(supervise("mqtt", lambda: mqtt.run(settings, hub)), name="mqtt"),
+        asyncio.create_task(supervise("web", lambda: WebServer(hub, live, settings, store=store).run()), name="web"),
         asyncio.create_task(alarm_clock(hub), name="alarms"),
         asyncio.create_task(heartbeat(settings.health_file), name="heartbeat"),
         asyncio.create_task(stats(hub, store), name="stats"),

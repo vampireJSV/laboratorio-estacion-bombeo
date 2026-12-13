@@ -70,3 +70,17 @@ CREATE TABLE IF NOT EXISTS process_events (
 );
 
 CREATE INDEX IF NOT EXISTS process_events_device_ts ON process_events (device, variable, ts DESC);
+
+-- Evidencia para auditoría: lo que entregó la fuente ANTES de decodificar (registros Modbus, DataValue de OPC UA,
+-- topic y payload MQTT) y la regla aplicada. Se enlaza con measurements por (ts, device, variable): son el mismo
+-- instante porque proceden de la misma muestra. Retención de 24 h (chunks de 1 h) para que no crezca sin límite.
+CREATE TABLE IF NOT EXISTS raw_log (
+    ts       timestamptz NOT NULL,
+    device   text        NOT NULL,
+    variable text        NOT NULL,
+    raw      jsonb       NOT NULL
+);
+
+SELECT create_hypertable('raw_log', 'ts', chunk_time_interval => INTERVAL '1 hour', if_not_exists => TRUE);
+CREATE INDEX IF NOT EXISTS raw_log_device_variable_ts ON raw_log (device, variable, ts DESC);
+SELECT add_retention_policy('raw_log', INTERVAL '24 hours', if_not_exists => TRUE);

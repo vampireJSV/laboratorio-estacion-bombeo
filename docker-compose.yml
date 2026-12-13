@@ -88,6 +88,8 @@ services:
     build:
       context: ./gateway
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-8080}:8080"  # interfaz web (solo lectura, sin autenticación)
     environment:
       LAB_DB_PASSWORD: ${LAB_DB_PASSWORD:-lab_dev_only}
     depends_on:

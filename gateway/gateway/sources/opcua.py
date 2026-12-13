@@ -18,6 +18,7 @@ from gateway.backoff import Backoff
 from gateway.hub import Hub
 from gateway.model import Quality, Sample
 from gateway.normalize import coerce_value, quality_from_opcua_status
+from gateway.rawinfo import opcua_raw
 
 log = logging.getLogger("gateway.opcua")
 DEVICE = config.OPCUA_DEVICE
@@ -51,7 +52,11 @@ class _Handler:
             quality = Quality.BAD
         if quality in (Quality.BAD, Quality.NO_COMM):
             value = None
-        self._hub.emit(Sample(DEVICE, variable, value, quality, _now(), _as_utc(item.SourceTimestamp)))
+        status = item.StatusCode.value
+        raw = opcua_raw(node.nodeid.to_string(), f"{config.OPCUA_OBJECT}/{config.OPCUA_NODES[variable]}", val, status,
+                        getattr(item.StatusCode, "name", None), _as_utc(item.SourceTimestamp),
+                        _as_utc(item.ServerTimestamp), quality, coerce_value(val) is not None)
+        self._hub.emit(Sample(DEVICE, variable, value, quality, _now(), _as_utc(item.SourceTimestamp), raw=raw))
 
     def status_change_notification(self, status) -> None:  # noqa: ANN001
         log.warning("cambio de estado de la suscripción: %s", status)

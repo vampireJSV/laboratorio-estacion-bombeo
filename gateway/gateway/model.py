@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
@@ -32,6 +32,8 @@ class Sample:
     ``source_ts``  cuándo dice la fuente que la midió (solo OPC UA y MQTT; Modbus no la tiene).
     ``value``      ``None`` cuando la calidad es BAD o NO_COMM.
     Los booleanos se guardan como 0.0 / 1.0.
+    ``raw``        evidencia para auditoría: lo que la fuente entregó ANTES de decodificar y la regla aplicada.
+                   No participa en la igualdad ni en el hash de la muestra.
     """
 
     device: str
@@ -40,6 +42,7 @@ class Sample:
     quality: Quality
     ts: datetime
     source_ts: datetime | None = None
+    raw: dict | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

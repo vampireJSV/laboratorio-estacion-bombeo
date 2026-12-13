@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría del flujo · laboratorio con simuladores</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>Auditoría del flujo de datos <span class="tag">laboratorio con simuladores</span></h1>
+    <p class="sub"><a href="/">← Volver al panel</a> · Qué entra, qué decide el gateway y qué queda guardado</p>
+  </div>
+  <div class="status">
+    <span id="conn" class="chip conn-off"><i class="dot"></i><span>conectando…</span></span>
+    <span id="rate" class="muted"></span>
+  </div>
+</header>
+<div id="banner" class="banner hidden">Sin conexión con el gateway: se muestran los últimos datos recibidos y se reintenta solo.</div>
+
+<main>
+  <section class="card wide">
+    <div class="card-head"><h2>1 · Recorrido del dato</h2>
+      <span class="muted">contadores en vivo desde el arranque del gateway · "/s" = media del último segundo</span></div>
+    <svg id="flow" viewBox="0 0 940 420" role="img" aria-label="Diagrama del flujo de datos del gateway"></svg>
+    <p class="note">«Raw» aquí significa <b>lo que la librería entrega al gateway</b> (registros, <code>DataValue</code>, payload), no los bytes del cable.
+      Para contrastar con el cable real: <code>scripts/audit_wire.py</code> (TShark).</p>
+  </section>
+
+  <section class="card wide">
+    <div class="card-head"><h2>2 · Seguir un dato, paso a paso</h2>
+      <div class="controls">
+        <label>Dispositivo <select id="t-dev"></select></label>
+        <label>Variable <select id="t-var"></select></label>
+      </div>
+    </div>
+    <ol id="steps" class="steps"></ol>
+  </section>
+
+  <section class="card wide">
+    <div class="card-head"><h2>3 · Feed en crudo (en vivo)</h2>
+      <div class="controls">
+        <label>Dispositivo <select id="f-dev"><option value="">todos</option></select></label>
+        <label>Variable <select id="f-var"><option value="">todas</option></select></label>
+        <button id="f-pause" type="button" class="btn">Pausar</button>
+      </div>
+    </div>
+    <div class="scroll">
+      <table class="feed"><thead><tr><th>Hora</th><th>Dispositivo</th><th>Variable</th><th>Lo que entregó la fuente</th><th>Valor</th><th>Calidad</th></tr></thead>
+        <tbody id="feed"></tbody></table>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <div class="card-head"><h2>4 · Auditar directamente en la base de datos</h2></div>
+    <p class="note">Cada fila de <code>measurements</code> tiene su evidencia en <code>raw_log</code> (mismo <code>ts</code>, dispositivo y variable). La evidencia se conserva 24 h.</p>
+    <pre id="sql" class="sql"></pre>
+  </section>
+</main>
+<footer>Interfaz de solo lectura. La evidencia raw es de mejor esfuerzo: si no se pudo guardar, se cuenta como «raw descartadas» y las mediciones no se ven afectadas.</footer>
+<script src="/audit.js"></script>
+</body>
+</html>

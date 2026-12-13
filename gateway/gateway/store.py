@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from importlib import resources
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from gateway import config
 from gateway.backoff import Backoff
@@ -27,6 +28,7 @@ INSERT_SAMPLE = (
     "INSERT INTO measurements (ts, device, variable, value, quality, source_ts) "
     "VALUES (%s, %s, %s, %s, %s, %s)"
 )
+INSERT_RAW = "INSERT INTO raw_log (ts, device, variable, raw) VALUES (%s, %s, %s, %s)"
 INSERT_EVENT = "INSERT INTO source_events (ts, device, state, detail) VALUES (%s, %s, %s, %s)"
 # Abrir es idempotente: el índice único parcial impide dos alarmas activas iguales (reenvío tras un fallo).
 RAISE_ALARM = (
@@ -62,6 +64,8 @@ class Store:
         self._restored = False  # las alarmas activas se restauran UNA vez; luego manda la memoria del motor
         self.connected = False
         self.written = 0
+        self.raw_written = 0
+        self.raw_dropped = 0  # filas de raw_log descartadas por no poder guardarse (no afecta a las mediciones)
         self.last_flush_monotonic = 0.0
 
     async def run(self) -> None:
@@ -136,6 +140,25 @@ class Store:
             self._hub.samples.requeue_front(batch)  # no se pierde: vuelve al principio
             raise
         self.written += len(batch)
+        await self._flush_raw(conn, batch)
+
+    async def _flush_raw(self, conn: psycopg.AsyncConnection, batch: list[Sample]) -> None:
+        """La evidencia va aparte y NO se reintenta: un dato que Postgres rechaza (p. ej. un jsonb inválido) fallaría
+        siempre y, reencolado, bloquearía las mediciones. Se cuenta y se avisa. Si es la conexión la que cae,
+        las mediciones ya guardadas se quedan sin evidencia: se acepta (la auditoría es de mejor esfuerzo)."""
+        rows = [(s.ts, s.device, s.variable, Jsonb(s.raw)) for s in batch if s.raw is not None]
+        if not rows:
+            return
+        try:
+            async with conn.transaction(), conn.cursor() as cur:
+                await cur.executemany(INSERT_RAW, rows)
+        except psycopg.Error as exc:
+            if conn.closed or conn.broken:
+                raise  # la conexión está rota: que la gestione el bucle de reconexión
+            self.raw_dropped += len(rows)
+            log.warning("no se pudo guardar evidencia raw (%d filas descartadas): %s", len(rows), exc)
+        else:
+            self.raw_written += len(rows)
 
     async def _flush_events(self, conn: psycopg.AsyncConnection) -> None:
         events: list[SourceEvent] = []

@@ -125,6 +125,8 @@ class Settings:
     flush_batch: int
     buffer_size: int
     health_file: str
+    web_host: str
+    web_port: int
 
     @staticmethod
     def from_env() -> "Settings":
@@ -144,4 +146,6 @@ class Settings:
             flush_batch=int(_env("FLUSH_BATCH", "500")),
             buffer_size=int(_env("BUFFER_SIZE", "50000")),
             health_file=_env("HEALTH_FILE", "/tmp/gateway.alive"),
+            web_host=_env("WEB_HOST", "0.0.0.0"),  # dentro del contenedor; en el host solo se publica en 127.0.0.1
+            web_port=int(_env("WEB_PORT", "8080")),
         )

@@ -159,3 +159,88 @@ _(a rellenar: qué límites y retardos aprobaste o cambiaste, y si pruebas algú
   D sensor colgado corto y largo). Cada afirmación se comprueba en la base de datos.
 - Honestidad sobre el alcance: la prueba depende de tiempos reales y solo se ha repetido 2 veces; `level_low`,
   `pressure_high`, `temperature_high` y `stale` de Modbus solo están probados con pruebas unitarias.
+
+## Fase 4 — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+### Delegado al agente
+- Diseño y código de la interfaz: reparto en vivo (`gateway/live.py`), servidor HTTP de solo lectura (`gateway/web.py`),
+  página con sinóptico SVG, matriz por protocolo, alarmas, histórico y registro (`gateway/static/`).
+- 20 pruebas nuevas (101 en el gateway), ampliación de `scripts/smoke.sh`, `scripts/fase4_latency.py` y `docs/fase4-interfaz.md`.
+
+### Hecho / decidido a mano
+_(a rellenar: qué decidiste tú — p. ej. pedir una interfaz para "ver todo gráficamente" y entender el sistema — y si probaste la interfaz tú mismo, qué viste y qué no entendiste)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Apagado bloqueado por los clientes SSE (fallo real).** Al probar el servidor, un test se colgó. La causa: en Python 3.12,
+   `Server.wait_closed()` espera a que se cierren *todas* las conexiones, y una conexión SSE no termina nunca por sí sola; con
+   un navegador abierto el gateway no habría podido apagarse. *Arreglo:* `stop()` expulsa a los clientes antes de esperar,
+   con tope de 3 s; cubierto por una prueba. (Mi primer test de esto también tenía una línea sin sentido que reescribí.)
+2. **Captura "vacía" que parecía un fallo de la interfaz.** La primera captura mostraba el registro sin datos y perdí tiempo
+   instrumentando el JavaScript. La causa era la herramienta: `--screenshot` de Chromium captura antes de que acaben las
+   peticiones `fetch`. Con un navegador controlado por CDP, `/api/log` respondía a los 0,34 s. Se retiró toda la
+   instrumentación de depuración (comprobado con `grep`) y se reconstruyó la imagen.
+3. **Texto del manómetro solapado con el arco** (visible en la captura; no lo detectaba ninguna prueba). Corregido.
+4. **Afirmaciones sin comprobar en mi primera versión del documento:** "se probó la base de datos caída" y "cuatro rutas".
+   Antes de darlas por buenas las comprobé: se paró TimescaleDB con la interfaz abierta (el panel en vivo sigue; histórico y
+   registro devuelven 503 en ~15 ms y se recuperan solos) y se contaron las rutas (seis).
+5. **Importación perezosa de `psycopg`:** el host no tiene el paquete y los tests del servidor no podían importarlo; se movió
+   dentro de la función de consulta para poder probar sin Docker.
+
+### Hallazgos
+- Con sondeo Modbus de 1 s el criterio "menos de un segundo" **se cumple pero al borde** (máx. 988 ms en 15 medidas): no se
+  puede garantizar. OPC UA (suscripción de 500 ms) queda holgado (máx. 480 ms). El tramo gateway→navegador es ~1 ms.
+- La matriz de calidad deja ver el comportamiento de cada protocolo: OPC UA solo envía cambios (edad "hace 90 s" en el modo)
+  y MQTT llega con cadencia de 2 s.
+
+### Cómo se validó
+- 101 pruebas unitarias; `scripts/smoke.sh` (paso 7 nuevo, todo OK); `scripts/fase4_latency.py` (30 medidas).
+- Capturas con Chromium headless controlado por CDP en tres situaciones: normal, OPC UA parado (alarma `comm_loss`,
+  sinóptico velado, hueco en la gráfica) y TimescaleDB parada.
+- **No verificado:** el JavaScript no tiene pruebas automáticas; no se ha probado en Firefox/Safari ni en móvil; el retardo
+  no incluye el pintado del navegador; MQTT no se midió (no se le puede provocar un cambio).
+
+## Fase 4b — Auditoría del flujo y datos en crudo — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+**Origen:** petición tuya tras ver el panel: «necesito poder auditar el gateway y los datos en RAW […] necesito entender el flujo de los datos».
+Hasta entonces el gateway descartaba lo recibido tras decodificarlo y solo guardaba el dato normalizado.
+
+### Delegado al agente
+- Diseño: tres capas de dato (cable / raw de aplicación / normalizado), tabla `raw_log` con retención de 24 h, página `/audit.html`.
+- `gateway/rawinfo.py`, cambios en las tres fuentes, en el Hub (contadores), en el almacén y el servidor (`/api/stats`, `/api/trace`),
+  `scripts/audit_wire.py`, 21 pruebas nuevas (122 en total) y `docs/auditoria-flujo.md`.
+
+### Hecho / decidido a mano
+_(a rellenar: qué pediste y por qué; si recorriste «seguir un dato» y lanzaste `audit_wire.py` tú mismo; qué entendiste del flujo y qué no)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Riesgo de "veneno" en el almacén (previsto) y un fallo real hallado por una prueba.** Guardar la evidencia en `jsonb` implica que un
+   `NaN` o un carácter NUL en un payload MQTT haría fallar la inserción **siempre**; con el reintento "al menos una vez" el lote malo
+   se reencolaría para siempre y se pararía el guardado de mediciones. Mitigación: `json_safe` y escritura de la evidencia en una
+   transacción aparte, sin reintento. La prueba que escribí para ello encontró un fallo real: sanee los valores pero **no las claves** de un diccionario.
+2. **Error de JavaScript propio:** encadené `append()` (devuelve `undefined`) y el diagrama no se pintaba. Lo vi en la captura con un
+   mensaje de error en la página, no por ninguna prueba (el JavaScript sigue sin pruebas automáticas).
+3. **Una consulta de ejemplo que engañaba:** «mediciones sin evidencia» devolvía 9.885 y parecía un fallo grave. Eran filas anteriores a
+   que existiera `raw_log`. Se cambió para contar solo desde que existe la tabla (resultado: 0).
+4. **El paso 5 de «seguir un dato» decía "Pendiente" siempre:** comparaba la muestra más reciente con la BD y la BD siempre va ~1-3 s por
+   detrás. Rediseñado: se contrasta la última fila guardada con la muestra que la página vio en directo con el mismo `ts`.
+5. **Textos fuera de las cajas del diagrama** y una flecha que parpadeaba (MQTT publica cada 2 s): corregidos tras verlos en la captura.
+6. **`audit_wire.py` falló con MQTT:** un segmento TCP puede llevar varias publicaciones y TShark las devuelve separadas por comas.
+7. **Una comprobación que sale bien a la primera no es prueba de nada:** por eso `--selftest` falsea un valor y exige que se detecte
+   (lo detecta: 1 diferencia de 24 comparaciones).
+
+### Hallazgos
+- Lo que el gateway registra como raw **coincide con el cable**: Modbus 40/40 y MQTT 26/26 idénticos (10 s de tráfico real).
+- Retardo entre que el paquete pasa por la red y el gateway registra la muestra: mediana ≈ 0,4 ms (mismo equipo).
+- El raw explica casos que antes eran opacos: el `uncertain` de MQTT tras cada reinicio es el mensaje **retenido** del broker; los `no_comm`
+  traen el motivo de la caída.
+
+### Cómo se validó
+- 122 pruebas unitarias; `scripts/smoke.sh` (comprueba `/audit.html`, `/api/stats` y que toda medición reciente tiene evidencia);
+  `scripts/audit_wire.py` (+ `--selftest`); capturas con Chromium (CDP) de la página en funcionamiento.
+- **No verificado:** OPC UA contra el cable; el JavaScript sin pruebas automáticas; el crecimiento de `raw_log` es una extrapolación lineal
+  de 4,7 min (≈ 0,6 GB/día), no una medida de 24 h; la evidencia no es un registro inmutable ni caduca nunca (caduca a las 24 h).
+

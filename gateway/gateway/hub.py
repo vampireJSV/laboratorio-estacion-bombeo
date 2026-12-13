@@ -7,11 +7,12 @@ corren en otro hilo (paho) deben entrar con ``loop.call_soon_threadsafe``.
 from __future__ import annotations
 
 import logging
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Iterable
 from datetime import datetime
 
 from gateway.model import AlarmTransition, ProcessEvent, Quality, Sample, SourceEvent
+from gateway.rawinfo import event_raw
 
 log = logging.getLogger("gateway.hub")
 
@@ -62,9 +63,24 @@ class Hub:
         self.process_events: deque[ProcessEvent] = deque(maxlen=10_000)  # cambios de estado del proceso
         self.state: dict[str, str] = {}  # dispositivo -> "up" | "down"
         self._engine = None  # AlarmEngine opcional
+        self._live = None  # LiveState opcional (interfaz web)
+        # Contadores para auditoría del flujo: muestras recibidas por dispositivo y calidad.
+        self.counters: dict[str, Counter] = {}
 
     def attach_engine(self, engine) -> None:  # noqa: ANN001 - evita importar el motor aquí
         self._engine = engine
+
+    def attach_live(self, live) -> None:  # noqa: ANN001
+        self._live = live
+
+    def _live_call(self, method: str, *args) -> None:  # noqa: ANN002
+        """Igual que con el motor de alarmas: la interfaz web NUNCA debe interrumpir la adquisición."""
+        if self._live is None:
+            return
+        try:
+            getattr(self._live, method)(*args)
+        except Exception:  # noqa: BLE001
+            log.exception("error en la interfaz en vivo (%s); se sigue adquiriendo", method)
 
     def engine_active(self) -> frozenset:
         return self._engine.active if self._engine is not None else frozenset()
@@ -73,9 +89,11 @@ class Hub:
         """Destino del motor de alarmas: lo que produce se encola para que el almacén lo persista."""
         if isinstance(item, AlarmTransition):
             self.transitions.append(item)
+            self._live_call("on_transition", item)
             log.warning("ALARMA %s %s/%s %s: %s", item.kind.upper(), item.device, item.variable, item.rule, item.detail)
         else:
             self.process_events.append(item)
+            self._live_call("on_process", item)
 
     def _engine_call(self, method: str, *args) -> None:  # noqa: ANN002
         """Un fallo en la lógica de alarmas NUNCA debe interrumpir la adquisición de datos."""
@@ -86,8 +104,13 @@ class Hub:
         except Exception:  # noqa: BLE001
             log.exception("error en el motor de alarmas (%s); se sigue adquiriendo", method)
 
+    def _count(self, sample: Sample) -> None:
+        self.counters.setdefault(sample.device, Counter())[sample.quality.value] += 1
+
     def emit(self, sample: Sample) -> None:
+        self._count(sample)
         self.samples.add(sample)
+        self._live_call("on_sample", sample)
         self._engine_call("on_sample", sample)
 
     def tick(self, now: datetime) -> None:
@@ -98,6 +121,7 @@ class Hub:
             return
         self.state[device] = "up"
         self.events.append(SourceEvent(now, device, "up", detail))
+        self._live_call("on_device", device, "up", now.isoformat(), detail)
         self._engine_call("on_source_state", device, "up", now)
         log.info("%s: comunicación establecida %s", device, detail)
 
@@ -107,7 +131,11 @@ class Hub:
             return
         self.state[device] = "down"
         self.events.append(SourceEvent(now, device, "down", detail))
+        self._live_call("on_device", device, "down", now.isoformat(), detail)
         for variable in self._catalog.get(device, []):
-            self.samples.add(Sample(device, variable, None, Quality.NO_COMM, now))
+            sample = Sample(device, variable, None, Quality.NO_COMM, now, raw=event_raw("source_down", detail))
+            self._count(sample)
+            self.samples.add(sample)
+            self._live_call("on_sample", sample)
         self._engine_call("on_source_state", device, "down", now)
         log.warning("%s: SIN COMUNICACIÓN (%s)", device, detail)

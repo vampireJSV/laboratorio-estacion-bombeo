@@ -22,6 +22,7 @@ from gateway.backoff import Backoff
 from gateway.decoders import ReadBlock, decode, plan_reads
 from gateway.hub import Hub
 from gateway.model import Quality, Sample
+from gateway.rawinfo import modbus_decode_error_raw, modbus_exception_raw, modbus_raw
 
 log = logging.getLogger("gateway.modbus")
 DEVICE = config.MODBUS_DEVICE
@@ -53,20 +54,21 @@ async def _poll_once(client: AsyncModbusTcpClient, blocks: list[ReadBlock], unit
             log.warning("excepción Modbus %s en %s %d..%d", response.exception_code, block.table, block.start,
                         block.start + block.count - 1)
             for var in block.variables:
-                hub.emit(Sample(DEVICE, var.name, None, Quality.BAD, now))
+                hub.emit(Sample(DEVICE, var.name, None, Quality.BAD, now, raw=modbus_exception_raw(block, response.exception_code)))
             continue
         if response.isError():
             # Timeout o error de transporte: no hay comunicación.
             raise ConnectionError(f"lectura fallida ({block.table} {block.start}): {response}")
         data = list(response.registers) if block.table in ("input", "holding") else list(response.bits)
         for var in block.variables:
+            piece = block.slice_for(var, data)
             try:
-                value = decode(var, block.slice_for(var, data))
+                value = decode(var, piece)
             except ValueError as exc:
                 log.warning("no se pudo decodificar %s: %s", var.name, exc)
-                hub.emit(Sample(DEVICE, var.name, None, Quality.BAD, now))
+                hub.emit(Sample(DEVICE, var.name, None, Quality.BAD, now, raw=modbus_decode_error_raw(block, var, piece, str(exc))))
                 continue
-            hub.emit(Sample(DEVICE, var.name, value, Quality.GOOD, now))
+            hub.emit(Sample(DEVICE, var.name, value, Quality.GOOD, now, raw=modbus_raw(block, var, piece)))
 
 
 async def run(settings: config.Settings, hub: Hub) -> None:

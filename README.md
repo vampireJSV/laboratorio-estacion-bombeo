@@ -55,10 +55,12 @@ El tiempo simulado va **60× más rápido** que el real (`SIM_TIME_SCALE=60`), a
 
 | Script | Qué hace | Duración |
 |---|---|---|
+| **`scripts/test_all.sh`** | **Ejecutor único**: lanza todo lo de abajo y resume el resultado. `--quick` (por defecto) ≈ 2 min; `--full` ≈ 14 min | 2–14 min |
 | `scripts/smoke.sh` | Pruebas unitarias, salud de los 6 servicios, un dato real por protocolo, datos en la base de datos, interfaz web | < 1 min |
 | `scripts/fase2_resilience.sh` | Para y reinicia cada fuente, el broker y la base de datos; comprueba en la base de datos que se registra la caída y que todo se recupera | unos minutos |
-| `scripts/fase3_alarms.sh` | Inyecta fallos (nivel alto, simulador caído, sensor colgado, reinicio del gateway) y comprueba las alarmas | 4–5 min |
+| `scripts/fase3_alarms.sh` | Inyecta fallos (nivel alto y bajo, simulador caído, sensor colgado, reinicio del gateway, error de protocolo) y comprueba las alarmas | 8 min |
 | `scripts/fase4_latency.py` | Mide el retardo «cambio en el simulador → llega a la interfaz» (Modbus y OPC UA) | ~1 min |
+| `scripts/ui_check.mjs` | Prueba automática de la interfaz en Chromium sin pantalla (Node 22+). `--selftest` es un control negativo | ~30 s |
 | `scripts/audit_wire.py` | Contrasta lo que dice el gateway con el tráfico real de la red (TShark en contenedor). `--selftest` es un control negativo | ~20 s |
 | `scripts/screenshot.mjs` | Herramienta opcional: captura de la interfaz con Chromium (Node 22+) | — |
 
@@ -100,7 +102,7 @@ docker compose exec modbus-plc python -c "from pymodbus.client import ModbusTcpC
 | 2 | Gateway de adquisición y almacenamiento | **Hecha** ([`docs/fase2-gateway.md`](docs/fase2-gateway.md)) |
 | 3 | Eventos y alarmas | **Hecha** ([`docs/fase3-alarmas.md`](docs/fase3-alarmas.md)) |
 | 4 | Interfaz web en tiempo real (+ auditoría del flujo) | **Hecha** ([`docs/fase4-interfaz.md`](docs/fase4-interfaz.md), [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md)) |
-| 5 | Pruebas de integración y de fallo | **Parcial**: hay 147 pruebas unitarias y cuatro scripts de integración y fallo, pero **sin un ejecutor único ni CI** |
+| 5 | Pruebas de integración y de fallo | **Hecha** ([`docs/fase5-pruebas.md`](docs/fase5-pruebas.md)): 157 pruebas unitarias, pruebas de integración, de fallo y de navegador con un ejecutor único (`scripts/test_all.sh`); **sin CI** |
 | 6 | Medidas y documentación final | **En curso**: README, latencia y captura hechos; **faltan CPU y memoria** |
 
 ## Qué se ha medido y cómo
@@ -217,17 +219,17 @@ docs/                       # fase1…fase4, auditoria-flujo, bitacora; capturas
 - El buffer está en memoria: si el proceso del gateway muere durante una caída de la base de datos, esas muestras se pierden.
 - OPC UA solo avisa de cambios: «sin dato reciente» es normal y por eso no se aplica la regla `stale` a esa fuente (la cubre la pérdida de comunicación).
 - Las alarmas no tienen reconocimiento ni notificaciones.
-- `level_low`, `pressure_high`, `temperature_high` y `stale` de Modbus solo están probadas con pruebas unitarias, no con el sistema completo.
+- `pressure_high` y `temperature_high` solo están probadas con pruebas unitarias sobre la configuración real: **los simuladores no llegan a esos valores** y no se pueden provocar en el sistema completo.
 
 **De la interfaz y la auditoría**
 - Solo lectura, sin autenticación y sin validar la cabecera `Host` (posible *DNS rebinding* si se abre una página maliciosa en el mismo navegador; aceptable solo con datos ficticios).
-- **El JavaScript no tiene pruebas automáticas**; se revisó con capturas en Chromium y no se ha probado en otros navegadores ni en móvil.
+- El JavaScript solo tiene una prueba de navegador (`ui_check.mjs`, Chromium); no hay pruebas unitarias de sus funciones y no se ha probado en otros navegadores ni en móvil.
 - El «raw» es el de aplicación (lo que entregan las librerías), no los bytes del cable. **OPC UA no se contrasta contra el cable.**
 - La evidencia caduca a las 24 h y no es un registro inmutable: sirve para entender y depurar el flujo, no como prueba con valor legal.
 - El retardo máximo con Modbus (988 ms) está al borde del límite de 1 s.
 
 **De la verificación**
-- No hay CI ni un ejecutor único de todas las pruebas (fase 5).
+- **No hay CI**: `scripts/test_all.sh` es un ejecutor local con código de salida, pero no se ejecuta solo en cada cambio.
 - No se ha usado Wireshark gráfico ni un cliente OPC UA externo (p. ej. UaExpert): todo se verificó con las librerías de Python y TShark. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.
 - Las medidas son de una sola máquina y con muestras pequeñas (n = 15 en la latencia).
 
@@ -239,5 +241,6 @@ docs/                       # fase1…fase4, auditoria-flujo, bitacora; capturas
 | [`docs/fase2-gateway.md`](docs/fase2-gateway.md) | Diseño del gateway, calidad por protocolo, límites |
 | [`docs/fase3-alarmas.md`](docs/fase3-alarmas.md) | Motor de alarmas: reglas, ciclo de vida, resultados de la inyección de fallos |
 | [`docs/fase4-interfaz.md`](docs/fase4-interfaz.md) | Interfaz: qué se ve, arquitectura, retardo medido, límites |
+| [`docs/fase5-pruebas.md`](docs/fase5-pruebas.md) | Ejecutor único, qué cubre cada etapa, cómo se comprobó que las pruebas pueden fallar, límites |
 | [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md) | Las tres capas de dato, ejemplos reales, cómo contrastar con el cable |
 | [`docs/bitacora.md`](docs/bitacora.md) | Qué se hizo, qué falló y cómo se verificó, fase a fase |

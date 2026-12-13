@@ -56,6 +56,11 @@ TARGETS = {
 }
 
 
+# El criterio del plan es < 1 s, pero con sondeo Modbus de 1 s el máximo medido ronda 1 s (988 ms): fallar a 1,0 s daría pruebas
+# intermitentes. Este límite solo detecta una REGRESIÓN clara (p. ej. un bucle bloqueado); el resultado se informa tal cual.
+REGRESSION_LIMIT_S = 1.5
+
+
 class Listener(threading.Thread):
     """Lee el SSE y guarda (hora_de_llegada, muestra) de cada evento ``sample``."""
 
@@ -147,6 +152,9 @@ def main() -> int:
             print(f"  gateway→cliente: mediana {statistics.median(from_gw) * 1000:.1f} ms · máx {max(from_gw) * 1000:.1f} ms")
             under = sum(1 for t in totals if t < 1.0)
             print(f"  por debajo de 1 s: {under}/{len(totals)}")
+            if max(totals) >= REGRESSION_LIMIT_S:
+                print(f"  FALLO: una medida llegó a {max(totals) * 1000:.0f} ms (límite de regresión {REGRESSION_LIMIT_S * 1000:.0f} ms)")
+                ok = False
     # deja la consigna como estaba (70 %)
     for service, code in TARGETS.values():
         subprocess.run(["docker", "compose", "exec", "-T", service, "python", "-c", code, "70.0"], capture_output=True, timeout=60)

@@ -244,3 +244,37 @@ _(a rellenar: qué pediste y por qué; si recorriste «seguir un dato» y lanzas
 - **No verificado:** OPC UA contra el cable; el JavaScript sin pruebas automáticas; el crecimiento de `raw_log` es una extrapolación lineal
   de 4,7 min (≈ 0,6 GB/día), no una medida de 24 h; la evidencia no es un registro inmutable ni caduca nunca (caduca a las 24 h).
 
+
+## Fase 5 — Pruebas de integración y de fallo — 2026-12-13
+
+**Tiempo real dedicado:** _(a rellenar)_
+
+### Delegado al agente
+- `scripts/test_all.sh` (ejecutor único con resumen y código de salida), `scripts/ui_check.mjs` (prueba de navegador del panel y de la
+  página de auditoría, con control negativo), `gateway/tests/test_config_alarms.py` (reglas de alarma tal como están en `config.py`),
+  escenarios E y F de `fase3_alarms.sh` y `docs/fase5-pruebas.md`.
+
+### Hecho / decidido a mano
+_(a rellenar: si ejecutaste `scripts/test_all.sh` tú mismo y qué viste; qué decidiste sobre CI; si provocaste algún fallo a mano)_
+
+### Dónde falló el agente y cómo se detectó
+1. **Tres pruebas nuevas fallaron por errores míos, no del código:** un valor «neutro» (1,0) que en realidad disparaba `level_low`; una
+   fuente Modbus declarada activa pero sin datos, que correctamente caduca; y `stale`, que es estrictamente mayor que N segundos (no
+   «mayor o igual»). Se corrigieron las pruebas, no el código.
+2. **El control negativo de la interfaz no detectaba un 404:** la página de prueba era un `data:` y desde ahí el navegador no puede
+   llamar a `127.0.0.1`, así que la comprobación nunca llegaba a ejercitarse. Se rehízo desde una página del mismo origen.
+3. **Una mutación que no mutaba nada:** un `sed` mal escrito no cambió el código y parecía una mutación «no detectada». Se descartó
+   por ser un error de la prueba; las 6 mutaciones efectivas sí se detectaron.
+4. **Mi propia comprobación de «hecho» fallaba antes de empezar:** al esperar el fin del ejecutor busqué la palabra `RESULTADO` en la
+   salida, que también imprime `audit_wire.py` en una etapa intermedia; la espera terminó antes de tiempo. Corregido buscando la línea final exacta.
+
+### Hallazgos
+- La ejecución completa (10 etapas) pasa en ≈ 13 min; la rápida (7 etapas), en ≈ 2 min.
+- La latencia Modbus **varía entre ejecuciones** (máx 988 ms en una medida anterior; 494 ms en esta). No se puede afirmar «siempre < 1 s».
+- `pressure_high` y `temperature_high` **no se pueden provocar** con los simuladores: solo tienen prueba unitaria sobre la configuración real.
+
+### Cómo se validó
+- Ejecutor único en modo `--full`: 10 correctas, 0 fallidas, 0 omitidas, 803 s. 157 pruebas unitarias (25 + 132).
+- Mutaciones de la configuración de alarmas: 6 efectivas, 6 detectadas. Controles negativos de la interfaz y del raw contra el cable.
+- **No verificado:** que funcione en un CI real (no hay); repetibilidad del ejecutor completo (se ejecutó una vez entero); tasa de falsos
+  fallos en una máquina cargada; OPC UA contra el cable; navegadores distintos de Chromium.

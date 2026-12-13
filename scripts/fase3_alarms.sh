@@ -7,8 +7,13 @@
 #   B  pérdida de comunicación: se para el servidor OPC UA (con retardo de 5 s antes de alarmar)
 #   C  persistencia: la alarma sobrevive a un reinicio del gateway y se cierra al volver el dispositivo
 #   D  sensor colgado: `docker pause` de los sensores MQTT (la conexión sigue abierta, pero no publican)
+#   E  nivel bajo: PLC en manual con la bomba en marcha -> el depósito se vacía
+#   F  unit id Modbus mal configurado en el gateway: el PLC responde con excepción 0x0B (dispositivo "up" pero sin
+#      dato válido) -> alarmas "sin dato válido" de Modbus y evidencia de la excepción en raw_log
 #
-# Uso: scripts/fase3_alarms.sh [A B C D]     (por defecto todos; dura ~8-10 minutos)
+# No se pueden provocar con estos simuladores (su modelo no supera 4,6 bar ni 23 °C): pressure_high y temperature_high.
+#
+# Uso: scripts/fase3_alarms.sh [A B C D E F]     (por defecto todos; dura ~12-14 minutos)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -53,12 +58,13 @@ PY
 
 restore_everything() {
   docker unpause "$(cid mqtt-sensors)" >/dev/null 2>&1 || true
+  docker compose start modbus-plc opcua-station mosquitto mqtt-sensors timescaledb >/dev/null 2>&1 || true
+  docker compose up -d gateway >/dev/null 2>&1 || true   # sin MODBUS_UNIT_ID: lo deja con el valor normal (1) aunque el escenario F se interrumpa
   modbus_mode 1 0 2>/dev/null || true
-  docker compose start modbus-plc opcua-station mosquitto mqtt-sensors timescaledb gateway >/dev/null 2>&1 || true
 }
 trap restore_everything EXIT
 
-SCENARIOS=("$@"); [ ${#SCENARIOS[@]} -eq 0 ] && SCENARIOS=(A B C D)
+SCENARIOS=("$@"); [ ${#SCENARIOS[@]} -eq 0 ] && SCENARIOS=(A B C D E F)
 run() { [[ " ${SCENARIOS[*]} " == *" $1 "* ]]; }
 
 step "Estado de partida"
@@ -161,6 +167,54 @@ sup=$(sql "select count(*) from alarms where device='mqtt-sensors' and rule='sta
 [ "$sup" = 5 ] && pass "las 5 alarmas stale se cerraron como 'superadas por pérdida de comunicación' (sin duplicar avisos)" || bad "$sup stale superadas (esperaba 5)"
 docker unpause "$(cid mqtt-sensors)" >/dev/null
 wait_for 90 "comm_loss CERRADA al reconectar los sensores" is_cleared mqtt-sensors '*' comm_loss "$t0"
+fi
+
+# ---------------------------------------------------------------------------------------------------------------
+if run E; then
+step "E. Nivel bajo forzado (PLC en manual con la bomba en marcha; el depósito se vacía)"
+no_active_any || sleep 5
+t0=$(now)
+modbus_mode 0 1
+wait_for 150 "alarma level_low ABIERTA en modbus-plc" is_active modbus-plc level level_low "$t0"
+row=$(sql "select severity, round(opened_value::numeric,1), to_char(opened_ts,'HH24:MI:SS') from alarms where device='modbus-plc' and rule='level_low' and opened_ts >= '$t0' order by opened_ts limit 1")
+IFS='|' read -r sev ovalue ots <<<"$row"
+[ "$sev" = warning ] && pass "severidad warning" || bad "severidad inesperada: '$sev'"
+num "${ovalue:-100}" 15 le && pass "abierta con valor $ovalue % (<= límite 15)" || bad "abierta con valor $ovalue (> 15)"
+info "abierta a las $ots"
+modbus_mode 1 0
+wait_for 240 "alarma level_low CERRADA al recuperarse el nivel" is_cleared modbus-plc level level_low "$t0"
+cvalue=$(sql "select round(cleared_value::numeric,1) from alarms where device='modbus-plc' and rule='level_low' and opened_ts >= '$t0' order by opened_ts limit 1")
+num "${cvalue:-0}" 20 ge && pass "cerrada con valor $cvalue % (>= 15 + histéresis 5 = 20)" || bad "cerrada con valor $cvalue (< 20)"
+n=$(sql "select count(*) from alarms where device='modbus-plc' and rule='level_low' and opened_ts >= '$t0'")
+[ "$n" = 1 ] && pass "una sola alarma en todo el episodio" || bad "$n alarmas level_low (esperaba 1)"
+hi=$(sql "select count(*) from alarms where rule='level_high' and opened_ts >= '$t0'")
+[ "$hi" = 0 ] && pass "no se abrió level_high (el nivel solo bajó)" || bad "$hi alarmas level_high inesperadas"
+fi
+
+# ---------------------------------------------------------------------------------------------------------------
+if run F; then
+step "F. Unit id Modbus mal configurado en el gateway: el PLC responde con excepción (dispositivo 'up', sin dato válido)"
+no_active_any || sleep 5
+t0=$(now)
+MODBUS_UNIT_ID=2 docker compose up -d gateway >/dev/null 2>&1
+wait_for 60 "gateway healthy con unit id 2" gw_healthy
+wait_for 40 "7 alarmas 'sin dato válido' (stale) abiertas en modbus-plc" five_stale modbus-plc "$t0" 7
+d=$(sql "select count(*) from source_events where device='modbus-plc' and state='down' and ts >= '$t0'")
+[ "$d" = 0 ] && pass "el dispositivo nunca se declaró caído: respondía (con excepción), no había desconexión" || bad "se declaró caído $d veces"
+c=$(sql "select count(*) from alarms where device='modbus-plc' and rule='comm_loss' and opened_ts >= '$t0'")
+[ "$c" = 0 ] && pass "sin alarma comm_loss: es un fallo distinto a perder la comunicación" || bad "$c alarmas comm_loss inesperadas"
+bq=$(sql "select count(*) from measurements where device='modbus-plc' and quality='bad' and value is null and ts >= '$t0'")
+[ "${bq:-0}" -ge 7 ] && pass "las muestras quedaron como calidad bad y sin valor ($bq)" || bad "muestras bad insuficientes ($bq)"
+codes=$(sql "select string_agg(distinct raw->>'exception', ',') from raw_log where device='modbus-plc' and ts >= '$t0' and raw ? 'exception'")
+[ "$codes" = 11 ] && pass "raw_log guarda la causa: excepción Modbus 11 (0x0B, dispositivo de destino no responde)" || bad "evidencia de excepción inesperada: '$codes'"
+ok_other=$(sql "select count(*) from measurements where device <> 'modbus-plc' and quality='good' and ts > now() - interval '10 seconds'")
+[ "${ok_other:-0}" -gt 0 ] && pass "los otros dispositivos siguieron con datos buenos" || bad "los otros dispositivos no tienen datos buenos"
+
+docker compose up -d gateway >/dev/null 2>&1           # sin la variable: vuelve a unit id 1
+wait_for 60 "gateway healthy con unit id 1" gw_healthy
+wait_for 40 "las alarmas stale de Modbus se CIERRAN al volver los datos válidos" five_stale modbus-plc "$t0" 0
+n=$(sql "select count(*) from alarms where device='modbus-plc' and rule='stale' and state='cleared' and opened_ts >= '$t0' and cleared_ts > opened_ts")
+[ "$n" -ge 7 ] 2>/dev/null && pass "$n alarmas stale cerradas con cleared_ts > opened_ts" || bad "$n alarmas stale cerradas correctamente (esperaba >= 7)"
 fi
 
 # ---------------------------------------------------------------------------------------------------------------

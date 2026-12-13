@@ -3,6 +3,8 @@
 Se abre en **http://127.0.0.1:8080** (con `docker compose up -d --build`). Es una interfaz de **solo lectura**:
 muestra lo que el gateway ya sabe; no escribe nada en los dispositivos.
 
+![Panel](img/panel.png)
+
 ## Qué se ve
 
 | Zona | Qué muestra | De dónde sale |

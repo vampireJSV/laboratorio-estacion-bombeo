@@ -4,6 +4,8 @@ Pregunta que responde: **«¿qué recibió exactamente el gateway, qué decidió
 
 Se ve en **http://127.0.0.1:8080/audit.html** y se comprueba desde la terminal con `scripts/audit_wire.py` y SQL.
 
+![Página de auditoría](img/auditoria.png)
+
 ## Las tres capas de "dato"
 
 | Capa | Qué es | Dónde se ve | Se conserva |

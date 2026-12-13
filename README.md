@@ -1,57 +1,138 @@
 # Laboratorio de adquisición de datos industriales (con simuladores)
 
-Laboratorio para aprender y demostrar la adquisición de datos con **Modbus TCP**, **OPC UA** y **MQTT**,
-sobre una planta **ficticia**: una estación de bombeo de agua con depósito.
+Un laboratorio para aprender y demostrar cómo se adquieren, normalizan, almacenan y visualizan datos de proceso con
+**Modbus TCP**, **OPC UA** y **MQTT**, sobre una planta **ficticia**: una estación de bombeo de agua con depósito.
+Todo arranca con `docker compose up`.
 
-> **Qué es y qué no es.** Es un laboratorio con simuladores. No hay ningún PLC ni dispositivo real,
-> y no sustituye experiencia en planta. Los datos, nombres y valores son inventados para el ejercicio.
+> **Qué es y qué no es.** Es un laboratorio **con simuladores**. No hay ningún PLC ni dispositivo real, no hay red de campo
+> ni ruido eléctrico, y no sustituye la experiencia en planta. Los datos, nombres y valores son inventados para el ejercicio.
+
+![Panel en funcionamiento](docs/img/panel.png)
+
+*El panel con la planta en marcha: sinóptico, la misma variable vista por los tres protocolos y el histórico.*
+
+Desarrollado con ayuda de un agente de IA (Claude Code). Qué se delegó, dónde se equivocó y cómo se verificó cada cosa
+está en [`docs/bitacora.md`](docs/bitacora.md).
+
+## Qué hace
+
+```
+ simulador Modbus TCP  ── sondeo 1 s ───────┐
+ simulador OPC UA      ── suscripción ──────┼─► gateway ──┬─► TimescaleDB ──► histórico y registro
+ simulador MQTT + broker ── publicaciones ──┘  (Python)   │   (measurements + raw_log)
+                                                          ├─► motor de alarmas ──► alarmas y eventos
+                                                          └─► interfaz web en vivo (SSE) ──► navegador
+```
+
+1. **Tres simuladores** exponen las mismas variables de proceso, cada uno con su protocolo.
+2. **El gateway** las lee, las traduce a un modelo común `(dispositivo, variable, valor, calidad, hora)`, aguanta caídas
+   de fuentes y de la base de datos, y las guarda en **TimescaleDB**.
+3. **Un motor de alarmas** abre y cierra alarmas (umbrales con histéresis, pérdida de comunicación, dato sin actualizar).
+4. **Una interfaz web** muestra el estado en vivo, las alarmas y el histórico, y una **página de auditoría** enseña el
+   recorrido de cada dato desde lo que entregó la fuente hasta la fila guardada.
+
+## Arranque rápido
+
+Requisitos: Docker con Compose; `curl` y Python 3 en el host para los scripts de verificación (solo biblioteca estándar, sin `pip`).
+
+```bash
+docker compose up -d --build     # primera vez: construye las imágenes (unos minutos)
+scripts/smoke.sh                 # comprueba que todo está sano y que los datos fluyen
+```
+
+Después abre **<http://127.0.0.1:8080>** (panel) y **<http://127.0.0.1:8080/audit.html>** (auditoría del flujo).
+Para ver los datos guardados: `docker compose exec timescaledb psql -U lab -d lab`.
+
+```bash
+docker compose logs -f gateway   # qué está haciendo el gateway
+docker compose down              # parar (con -v borra también la base de datos)
+```
+
+Los valores por defecto sirven tal cual; para cambiar puertos o la velocidad de la simulación, copia `.env.example` a `.env`.
+El tiempo simulado va **60× más rápido** que el real (`SIM_TIME_SCALE=60`), así que el nivel del depósito sube y baja en minutos.
+
+### Scripts de verificación
+
+| Script | Qué hace | Duración |
+|---|---|---|
+| `scripts/smoke.sh` | Pruebas unitarias, salud de los 6 servicios, un dato real por protocolo, datos en la base de datos, interfaz web | < 1 min |
+| `scripts/fase2_resilience.sh` | Para y reinicia cada fuente, el broker y la base de datos; comprueba en la base de datos que se registra la caída y que todo se recupera | unos minutos |
+| `scripts/fase3_alarms.sh` | Inyecta fallos (nivel alto, simulador caído, sensor colgado, reinicio del gateway) y comprueba las alarmas | 4–5 min |
+| `scripts/fase4_latency.py` | Mide el retardo «cambio en el simulador → llega a la interfaz» (Modbus y OPC UA) | ~1 min |
+| `scripts/audit_wire.py` | Contrasta lo que dice el gateway con el tráfico real de la red (TShark en contenedor). `--selftest` es un control negativo | ~20 s |
+| `scripts/screenshot.mjs` | Herramienta opcional: captura de la interfaz con Chromium (Node 22+) | — |
+
+Pruebas unitarias a mano: `(cd simulators && python3 -I -m unittest discover -s tests -t .)` y lo mismo en `gateway/`.
+
+## Qué se ve
+
+| Panel `/` | Auditoría `/audit.html` |
+|---|---|
+| Sinóptico animado (depósito, bomba, manómetro, termómetro) alimentado por el protocolo que elijas; **matriz de la misma variable por los tres protocolos** con calidad y edad del dato; alarmas activas; eventos; histórico de 2 min a 24 h; registro | Diagrama del recorrido con contadores en vivo; **seguir un dato paso a paso** (raw → regla → valor → calidad → muestra normalizada → fila en la base de datos); feed en crudo; consultas SQL de ejemplo |
+
+![Auditoría del flujo](docs/img/auditoria.png)
+
+Las tres plantas son **independientes** (cada simulador usa su propia semilla): el nivel por Modbus y por OPC UA no coincide, y es lo
+esperado. La matriz sirve para comparar *cómo llega* cada dato —OPC UA solo avisa de cambios, Modbus se sondea, MQTT llega cada
+2 s—, no para contrastar valores.
+
+### Provocar cosas para verlas
+
+```bash
+docker compose stop opcua-station      # a los ~5 s: chip rojo, alarma «Pérdida de comunicación», sinóptico velado
+docker compose start opcua-station     # la alarma se cierra sola
+docker compose pause mqtt-sensors      # sensor «colgado»: primero «Dato sin actualizar», luego pérdida de comunicación
+docker compose unpause mqtt-sensors
+# cambiar la consigna de arranque de la bomba al 80 % (Modbus, registro de retención 0, escala ×10):
+docker compose exec modbus-plc python -c "from pymodbus.client import ModbusTcpClient as C; c=C('127.0.0.1',port=502); c.connect(); c.write_register(0,800,device_id=1)"
+```
+
+| Alarma con un simulador caído | Base de datos parada (el panel en vivo sigue) |
+|---|---|
+| ![](docs/img/panel-alarma-comunicacion.png) | ![](docs/img/panel-base-de-datos-parada.png) |
 
 ## Estado
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 0 | `docker compose up` levanta 3 simuladores y la base de datos | **Hecha** (ver [Verificación](#verificación)) |
-| 1 | Protocolos a mano + capturas anotadas | **Hecha** con TShark; ver [`docs/fase1-protocolos.md`](docs/fase1-protocolos.md). Sin Wireshark gráfico ni cliente OPC UA externo |
-| 2 | Gateway de adquisición y almacenamiento | **Hecha**; resiliencia verificada con `scripts/fase2_resilience.sh`. Ver [`docs/fase2-gateway.md`](docs/fase2-gateway.md) |
-| 3 | Eventos y alarmas | **Hecha**; fallos inyectados con `scripts/fase3_alarms.sh` (2 ejecuciones OK). Ver [`docs/fase3-alarmas.md`](docs/fase3-alarmas.md) |
-| 4 | Interfaz web en tiempo real | Pendiente |
-| 5 | Pruebas de integración y de fallo | Pendiente (hay pruebas unitarias de decodificación) |
-| 6 | Medidas y documentación final | Pendiente |
+| 0 | `docker compose up` levanta 3 simuladores y la base de datos | **Hecha** |
+| 1 | Protocolos a mano + capturas de red anotadas | **Hecha** con TShark ([`docs/fase1-protocolos.md`](docs/fase1-protocolos.md)); sin Wireshark gráfico ni cliente OPC UA externo |
+| 2 | Gateway de adquisición y almacenamiento | **Hecha** ([`docs/fase2-gateway.md`](docs/fase2-gateway.md)) |
+| 3 | Eventos y alarmas | **Hecha** ([`docs/fase3-alarmas.md`](docs/fase3-alarmas.md)) |
+| 4 | Interfaz web en tiempo real (+ auditoría del flujo) | **Hecha** ([`docs/fase4-interfaz.md`](docs/fase4-interfaz.md), [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md)) |
+| 5 | Pruebas de integración y de fallo | **Parcial**: hay 147 pruebas unitarias y cuatro scripts de integración y fallo, pero **sin un ejecutor único ni CI** |
+| 6 | Medidas y documentación final | **En curso**: README, latencia y captura hechos; **faltan CPU y memoria** |
 
-## Arranque rápido
+## Qué se ha medido y cómo
 
-Requisitos: Docker y Docker Compose. Python 3 solo para las pruebas unitarias del host (sin dependencias).
-Los datos se pueden ver con `docker compose exec timescaledb psql -U lab -d lab` (consultas de ejemplo en `docs/fase2-gateway.md`).
+Todo en una sola máquina, sin carga adicional, el 2026-12-13. Son medidas de este laboratorio, no de un sistema real.
 
-```bash
-docker compose up -d --build     # primera vez: construye 3 imágenes
-scripts/smoke.sh                 # pruebas unitarias + salud + un dato real por protocolo + datos en la BD
-scripts/fase2_resilience.sh      # (opcional, unos minutos) provoca caídas y comprueba la recuperación
-scripts/fase3_alarms.sh          # (opcional, 4-5 min) inyecta fallos y comprueba que las alarmas salen y se cierran
-docker compose logs -f           # ver qué hacen los simuladores
-docker compose down              # parar (añade -v para borrar también la base de datos)
-```
+| Medida | Resultado | Método |
+|---|---|---|
+| Variables | 19 pares dispositivo/variable (Modbus 7, OPC UA 7, MQTT 5) | `config.py`; coincide con `/api/state` |
+| Muestras guardadas | ≈ 17–18 por segundo | Registro del gateway (`estado: … (17.5/s)`), media de 30 s en 4 intervalos seguidos |
+| Retardo escritura en el simulador → interfaz, **Modbus** | mín 41 · mediana 294 · p95 902 · **máx 988 ms** (15/15 < 1 s) | `scripts/fase4_latency.py`: escritura desde el contenedor, llegada por SSE, relojes del mismo equipo, n = 15 |
+| Ídem, **OPC UA** | mín 6 · mediana 150 · p95 443 · máx 480 ms (15/15 < 1 s) | Ídem |
+| Tramo gateway → navegador | ≈ 1 ms (máx 4 ms) | Ídem, desglosado |
+| Raw del gateway vs cable | Modbus 40/40 y MQTT 26/26 idénticos | `scripts/audit_wire.py`, 10 s de tráfico real; con `--selftest` detecta un valor falseado |
+| Resiliencia | 5 fuentes/servicios parados y reiniciados; BD parada 20 s: 0 muestras descartadas del buffer | `scripts/fase2_resilience.sh` |
+| Alarmas | `level_high` abre a ≈ 91 % y cierra a ≈ 85 %; `comm_loss` a los 5,0–5,1 s | `scripts/fase3_alarms.sh`, 2 ejecuciones |
+| **CPU y memoria** | **No medidos todavía** | — |
 
-Los valores por defecto sirven tal cual. Para cambiar puertos o la aceleración del tiempo, copia
-`.env.example` a `.env`.
+Con sondeo Modbus de 1 s el criterio «menos de un segundo» se cumple pero **al borde** y no se puede garantizar: el retardo
+máximo teórico es el periodo de sondeo más el tiempo de lectura.
 
-## Qué se levanta
+## Servicios
 
 | Servicio | Qué es | Puerto en el host |
 |---|---|---|
-| `modbus-plc` | "PLC" Modbus TCP (dispositivo `modbus-plc`, unit id 1); escucha en el 502 dentro del contenedor | `127.0.0.1:5020` |
+| `modbus-plc` | «PLC» Modbus TCP (unit id 1); escucha en el 502 dentro del contenedor | `127.0.0.1:5020` |
 | `opcua-station` | Servidor OPC UA, `opc.tcp://127.0.0.1:4840/lab/pumping-station` | `127.0.0.1:4840` |
-| `mosquitto` + `mqtt-sensors` | Broker MQTT y sensores que publican (dispositivo `mqtt-sensors`) | `127.0.0.1:1883` |
-| `timescaledb` | PostgreSQL 17 + TimescaleDB (usuario/BD `lab`) | `127.0.0.1:5433` |
-| `gateway` | Lee los tres protocolos, normaliza y guarda en TimescaleDB; reintenta solo | — (sin puerto) |
+| `mosquitto` + `mqtt-sensors` | Broker MQTT y sensores que publican | `127.0.0.1:1883` |
+| `timescaledb` | PostgreSQL 17 + TimescaleDB (usuario y base `lab`) | `127.0.0.1:5433` |
+| `gateway` | Lee los tres protocolos, normaliza, guarda, evalúa alarmas y sirve la interfaz (solo lectura) | `127.0.0.1:8080` |
 
-Cada simulador ejecuta **su propia instancia** del mismo modelo de planta (`simulators/common/plant.py`),
-con semillas distintas: son tres dispositivos independientes con las mismas variables, no una sola planta
-vista por tres protocolos. Así el gateway de la fase 2 tiene que normalizar fuentes distintas.
-
-El tiempo está acelerado (`SIM_TIME_SCALE=60`: 1 s real = 60 s simulados). Con eso, el intervalo entre dos
-arranques de bomba es de unos 3 minutos reales: entre 163 y 205 s en las tres semillas, medido ejecutando el
-modelo con tick de 0,5 s (4 arranques por semilla; es una medida del modelo, no de los contenedores).
+Todos los puertos están ligados a `127.0.0.1`: ningún servicio tiene autenticación.
 
 ### Variables
 
@@ -61,17 +142,16 @@ modelo con tick de 0,5 s (4 arranques por semilla; es una medida del modelo, no 
 | `pressure` | bar | Presión de impulsión |
 | `temperature` | °C | Temperatura del agua |
 | `flow_in` | m³/h | Caudal de entrada |
-| `pump_running` | bool | Estado de la bomba |
+| `pump_running` | 0/1 | Estado de la bomba |
 | `setpoint` | % | Nivel de arranque de la bomba (escribible; se satura entre 40 y 95) |
-| `auto_mode` / `pump_command` | bool | Modo automático / orden manual de marcha (escribibles) |
+| `auto_mode` / `pump_command` | 0/1 | Modo automático / orden manual de marcha (escribibles) |
 
-Control: en automático la bomba arranca al llegar al `setpoint` y para al bajar del 30 % (histéresis).
-En manual sigue `pump_command`. Una protección contra marcha en seco para la bomba por debajo del 5 %.
+En automático la bomba arranca al llegar al `setpoint` y para al bajar del 30 % (histéresis). En manual sigue `pump_command`.
+Una protección contra marcha en seco la para por debajo del 5 %.
 
 ### Modbus TCP (`modbus-plc`, unit id 1)
 
-Direcciones en base 0, como viajan en el PDU. La codificación está en `simulators/modbus_sim/registers.py`
-y tiene pruebas.
+Direcciones en base 0, como viajan en el PDU. Codificación en `simulators/modbus_sim/registers.py`, con pruebas.
 
 | Tabla (función de lectura) | Dir. | Variable | Codificación |
 |---|---|---|---|
@@ -80,7 +160,7 @@ y tiene pruebas.
 | Discrete inputs (02) | 0 | `pump_running` | 0/1 |
 | Input registers (04) | 0 | `level` | uint16, % × 10 |
 | | 1 | `pressure` | uint16, bar × 100 |
-| | 2 | `temperature` | int16 en complemento a 2, °C × 10 |
+| | 2 | `temperature` | int16 en complemento a dos, °C × 10 |
 | | 3–4 | `flow_in` | float32 IEEE 754, orden de palabras ABCD (alta primero) |
 | Holding registers (03; escritura 06/16) | 0 | `setpoint` | uint16, % × 10, lectura/escritura |
 
@@ -88,91 +168,76 @@ Un unit id distinto de 1 responde con la excepción `0x0B`; una dirección fuera
 
 ### OPC UA (`opcua-station`)
 
-Namespace `urn:lab:pumping-station`. Bajo `Objects/PumpingStation`: `Level`, `Pressure`, `Temperature`, `FlowIn`
-(Double), `PumpRunning` (Boolean), y escribibles `Setpoint` (Double), `AutoMode` y `PumpCommand` (Boolean).
-Solo modo `NoSecurity`. Las lecturas traen `StatusCode` y `SourceTimestamp`.
+Espacio de nombres `urn:lab:pumping-station`. Bajo `Objects/PumpingStation`: `Level`, `Pressure`, `Temperature`, `FlowIn` (Double),
+`PumpRunning` (Boolean) y los escribibles `Setpoint` (Double), `AutoMode` y `PumpCommand` (Boolean). Solo modo `NoSecurity`.
+Las lecturas traen `StatusCode` y `SourceTimestamp`. El gateway resuelve los nodos por **ruta de navegación**, no por NodeId numérico.
 
 ### MQTT (`mqtt-sensors`)
 
-Prefijo `lab/mqtt-sensors/`. Telemetría en JSON `{"value", "unit", "ts"}` con QoS 1 cada 2 s:
-`level`, `pressure`, `temperature`, `flow_in`. `pump_running` va retenido. `status` es `online`/`offline`
-retenido; `offline` lo publica el broker mediante Last Will si el publicador cae sin cerrar la conexión.
+Prefijo `lab/mqtt-sensors/`. Telemetría JSON `{"value", "unit", "ts"}` con QoS 1 cada 2 s: `level`, `pressure`, `temperature`,
+`flow_in`. `pump_running` va retenido. `status` es `online`/`offline` retenido; `offline` lo publica el broker mediante Last Will
+si el publicador cae sin cerrar la conexión.
 
 ## Estructura
 
 ```
-docker-compose.yml        # los 6 servicios, con healthchecks
-mosquitto/mosquitto.conf
-simulators/
-  common/plant.py         # modelo de planta (sin dependencias)
-  modbus_sim/             # server.py, registers.py (mapa + codificación), check.py, Dockerfile
-  opcua_sim/              # server.py, check.py, Dockerfile
-  mqtt_sim/               # publisher.py, check.py, Dockerfile
-  tests/                  # unittest de decodificación y del modelo de planta
-gateway/                  # gateway de adquisición (Python): fuentes, modelo común, almacén, pruebas
-scripts/smoke.sh          # verificación rápida: pruebas, salud, un dato por protocolo, datos en la BD
-scripts/fase2_resilience.sh  # para y reinicia fuentes y BD; comprueba la recuperación en la base de datos
-scripts/fase3_alarms.sh   # inyecta fallos (nivel alto, caídas, sensor colgado) y comprueba las alarmas en la BD
-labs/fase1/              # ejercicios manuales por protocolo + capture.sh / decode.sh (TShark en contenedor)
-docs/fase1-protocolos.md  # los tres protocolos explicados con las capturas anotadas
-docs/fase2-gateway.md     # diseño del gateway, calidad por protocolo, límites
-docs/fase3-alarmas.md     # motor de alarmas: reglas, ciclo de vida, resultados de la inyección de fallos
-docs/capturas/            # .pcapng (abribles con Wireshark) y la salida de cada ejercicio
-docs/bitacora.md          # qué se hizo, qué falló y cómo se verificó
+docker-compose.yml          # 6 servicios con healthchecks; puertos solo en 127.0.0.1
+simulators/                 # modbus_sim/, opcua_sim/, mqtt_sim/, common/plant.py (modelo de planta), tests/
+gateway/gateway/            # model, decoders, normalize, rawinfo, hub, alarms, store, live, web, sources/{modbus,opcua,mqtt}, static/
+gateway/tests/              # pruebas unitarias del gateway
+scripts/                    # smoke, fase2_resilience, fase3_alarms, fase4_latency, audit_wire, screenshot
+labs/fase1/                 # ejercicios manuales por protocolo + captura y decodificación con TShark
+docs/                       # fase1…fase4, auditoria-flujo, bitacora; capturas/ (.pcapng) e img/ (capturas de pantalla)
 ```
-
-Las pruebas unitarias se ejecutan con: `cd simulators && python3 -I -m unittest discover -s tests -t .`
 
 ## Decisiones
 
-- **Un healthcheck por protocolo, no por puerto.** Cada simulador trae un `check.py` que lee un dato con un
-  cliente real; "healthy" significa que el protocolo responde, no que el puerto está abierto.
-- **Puertos solo en `127.0.0.1`.** Ni Modbus, ni OPC UA, ni MQTT tienen autenticación aquí.
-- **API nativa `SimDevice` de pymodbus.** Las clases clásicas (`ModbusDeviceContext`, `ModbusSequentialDataBlock`)
-  están marcadas como obsoletas y se eliminan en la v4.
-- **Versiones fijadas** (verificadas el 2026-12-13): `pymodbus 3.16.3`, `asyncua 2.2.0`, `paho-mqtt 2.2.0`,
-  `timescale/timescaledb:2.32.3-pg17`, `eclipse-mosquitto:2.1.4-alpine`, `python:3.12-slim`.
-- **Modbus en el puerto 502 dentro del contenedor**, publicado como 5020 en el host. Wireshark decide
-  consulta/respuesta por el puerto estándar; en el 5020 lo marcaba todo como "no clasificable".
+- **Un dispositivo independiente por protocolo**, cada uno con su propia planta: obliga al gateway a normalizar de verdad y permite
+  parar uno sin afectar a los otros. Coste: los valores no coinciden entre protocolos.
+- **Un healthcheck por protocolo, no por puerto:** cada simulador trae un `check.py` que lee un dato con un cliente real.
+- **Calidad en cuatro niveles propios** (`good`, `uncertain`, `bad`, `no_comm`), derivada según el protocolo; Modbus no trae calidad ni hora y se deriva.
+- **Entrega «al menos una vez»** a la base de datos, con buffer acotado en memoria (descarta lo más antiguo y lo cuenta) y reconexión con backoff.
+- **Alarmas como lógica pura basada en el tiempo del evento** (histéresis, retardo de activación), con reglas como datos en `config.py`.
+- **Interfaz sin dependencias:** servidor HTTP mínimo con la biblioteca estándar, SSE en vez de WebSocket, política CSP estricta, solo lectura.
+- **Auditoría en tres capas** (cable / raw de aplicación / normalizado): la evidencia va en una tabla aparte, con retención de 24 h y sin poder bloquear las mediciones.
+- **Modbus en el puerto 502 dentro del contenedor** (publicado como 5020): Wireshark clasifica consulta/respuesta por el puerto estándar.
+- **API nativa `SimDevice` de pymodbus** (las clases clásicas están obsoletas) y **versiones fijadas**: `pymodbus 3.16.3`, `asyncua 2.2.0`,
+  `paho-mqtt 2.2.0`, `psycopg 3.3.10`, `timescale/timescaledb:2.32.3-pg17`, `eclipse-mosquitto:2.1.4-alpine`, `python:3.12-slim`.
 - **Código en inglés, documentación en español.**
 
 ## Límites reconocidos
 
-- Son simuladores: sin PLC, sin dispositivos reales, sin ruido eléctrico ni latencias de campo.
-- La planta es un modelo simplificado, no hidráulica real. Los valores son plausibles, no físicos.
-- Los simuladores **no guardan estado**: al reiniciarlos, el proceso vuelve a empezar.
-- Sin seguridad: OPC UA en `NoSecurity`, MQTT anónimo y sin TLS, Modbus sin autenticación (como el protocolo).
-  Solo es aceptable porque todo está ligado a `127.0.0.1`.
-- Modbus: los coils y entradas discretas se guardan en una palabra de 16 bits; una lectura de un bit
-  dentro de esa palabra pero fuera del mapa devuelve 0 en lugar de excepción.
-- La contraseña de la base de datos tiene un valor de desarrollo por defecto; es solo para uso local.
+**Del laboratorio**
+- Son simuladores: sin PLC ni dispositivos reales, sin ruido eléctrico ni latencias de campo. La planta es un modelo simplificado, no hidráulica real.
+- Los simuladores no guardan estado: al reiniciarlos, el proceso empieza de cero.
+- Sin seguridad: OPC UA en `NoSecurity`, MQTT anónimo y sin TLS, Modbus sin autenticación (como el protocolo). Solo es aceptable porque todo va a `127.0.0.1`.
+- La contraseña de la base de datos tiene un valor de desarrollo por defecto, solo para uso local.
 
-## Verificación
+**Del gateway**
+- El buffer está en memoria: si el proceso del gateway muere durante una caída de la base de datos, esas muestras se pierden.
+- OPC UA solo avisa de cambios: «sin dato reciente» es normal y por eso no se aplica la regla `stale` a esa fuente (la cubre la pérdida de comunicación).
+- Las alarmas no tienen reconocimiento ni notificaciones.
+- `level_low`, `pressure_high`, `temperature_high` y `stale` de Modbus solo están probadas con pruebas unitarias, no con el sistema completo.
 
-Se ha comprobado, con el comando `scripts/smoke.sh` y pruebas manuales el 2026-12-13:
+**De la interfaz y la auditoría**
+- Solo lectura, sin autenticación y sin validar la cabecera `Host` (posible *DNS rebinding* si se abre una página maliciosa en el mismo navegador; aceptable solo con datos ficticios).
+- **El JavaScript no tiene pruebas automáticas**; se revisó con capturas en Chromium y no se ha probado en otros navegadores ni en móvil.
+- El «raw» es el de aplicación (lo que entregan las librerías), no los bytes del cable. **OPC UA no se contrasta contra el cable.**
+- La evidencia caduca a las 24 h y no es un registro inmutable: sirve para entender y depurar el flujo, no como prueba con valor legal.
+- El retardo máximo con Modbus (988 ms) está al borde del límite de 1 s.
 
-- 25 pruebas unitarias en verde (codificación escala/signo/float32 y orden de palabras, histéresis, límites).
-- Los 5 servicios llegan a `healthy`; los 4 puertos responden desde el host.
-- Modbus: lecturas de las 4 tablas; escritura con funciones 05, 06 y 15; la consigna se satura
-  (150 → 95) y la orden manual llega al proceso (la bomba arranca y la presión sube).
-- OPC UA: lectura con calidad y marca de tiempo, suscripción (7 notificaciones en 3,2 s con un intervalo
-  de 500 ms), escritura saturada de `Setpoint` y rechazo de escritura en `Level` (`BadNotWritable`).
-- MQTT: `kill -9` del publicador → el broker publica `offline` (Last Will); al reiniciar vuelve `online`.
-- TimescaleDB 2.32.3 instalado y activo.
+**De la verificación**
+- No hay CI ni un ejecutor único de todas las pruebas (fase 5).
+- No se ha usado Wireshark gráfico ni un cliente OPC UA externo (p. ej. UaExpert): todo se verificó con las librerías de Python y TShark. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.
+- Las medidas son de una sola máquina y con muestras pequeñas (n = 15 en la latencia).
 
-Fase 1 (2026-12-13): ejercicios manuales de los tres protocolos con captura de tráfico por TShark 4.6.9 (en contenedor);
-los bytes de las tramas Modbus se decodificaron a mano y coinciden con el código. Detalle en `docs/fase1-protocolos.md`.
+## Documentación
 
-Fase 2 (2026-12-13): `scripts/fase2_resilience.sh` pasa completo. Se paran y reinician el PLC Modbus, el servidor OPC UA,
-los sensores MQTT (`kill -9`), el broker y la base de datos (20 s); en cada caso se comprueba en la base de datos que se
-registra la caída (`no_comm`), los demás dispositivos siguen recibiendo datos, el gateway es el mismo proceso sin
-reinicios, y tras volver hay datos en vivo y (BD) 0 muestras descartadas. 44 pruebas unitarias del gateway.
-
-Fase 3 (2026-12-13): `scripts/fase3_alarms.sh` pasó completo en 2 ejecuciones seguidas. Se fuerza un nivel alto por Modbus
-(histéresis comprobada: abre a ~91 %, cierra a ~85 %), se para el servidor OPC UA (`comm_loss` a los 5 s), se reinicia el
-gateway con una alarma activa (se restaura y se cierra sola) y se cuelgan los sensores MQTT con `docker pause`
-(`stale` primero y `comm_loss` después). 81 pruebas unitarias del gateway; 8 mutaciones deliberadas del motor, todas detectadas.
-Quedan solo con pruebas unitarias: `level_low`, `pressure_high`, `temperature_high` y `stale` de Modbus.
-
-Lo que **no** está verificado todavía: ningún cliente externo ajeno a las librerías de Python (UaExpert u otro cliente
-OPC UA gráfico) ni Wireshark con interfaz gráfica. Las capturas `.pcapng` están en `docs/capturas/` para abrirlas.
+| Documento | Contenido |
+|---|---|
+| [`docs/fase1-protocolos.md`](docs/fase1-protocolos.md) | Los tres protocolos explicados con tramas y bytes anotados |
+| [`docs/fase2-gateway.md`](docs/fase2-gateway.md) | Diseño del gateway, calidad por protocolo, límites |
+| [`docs/fase3-alarmas.md`](docs/fase3-alarmas.md) | Motor de alarmas: reglas, ciclo de vida, resultados de la inyección de fallos |
+| [`docs/fase4-interfaz.md`](docs/fase4-interfaz.md) | Interfaz: qué se ve, arquitectura, retardo medido, límites |
+| [`docs/auditoria-flujo.md`](docs/auditoria-flujo.md) | Las tres capas de dato, ejemplos reales, cómo contrastar con el cable |
+| [`docs/bitacora.md`](docs/bitacora.md) | Qué se hizo, qué falló y cómo se verificó, fase a fase |

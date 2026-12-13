@@ -1,0 +1,86 @@
+# Laboratorio de adquisición de datos industriales (con simuladores).
+# Todo lo que se publica al host va ligado a 127.0.0.1: ninguno de estos servicios
+# tiene autenticación y no deben quedar expuestos en la red.
+name: industrial-lab
+
+x-sim-defaults: &sim-defaults
+  restart: unless-stopped
+  environment: &sim-env
+    SIM_TIME_SCALE: ${SIM_TIME_SCALE:-60}  # 1 s real = N s simulados (ciclo de bomba de pocos minutos)
+  healthcheck: &sim-health
+    interval: 10s
+    timeout: 10s
+    retries: 3
+    start_period: 10s
+
+services:
+  # --- Modbus TCP: un "PLC" simulado ---------------------------------------
+  modbus-plc:
+    <<: *sim-defaults
+    build:
+      context: ./simulators
+      dockerfile: modbus_sim/Dockerfile
+    ports:
+      - "127.0.0.1:${MODBUS_HOST_PORT:-5020}:502"  # 502 dentro del contenedor (puerto estándar)
+    healthcheck:
+      <<: *sim-health
+      test: ["CMD", "python", "-m", "modbus_sim.check"]
+
+  # --- OPC UA: servidor con espacio de direcciones propio -----------------
+  opcua-station:
+    <<: *sim-defaults
+    build:
+      context: ./simulators
+      dockerfile: opcua_sim/Dockerfile
+    ports:
+      - "127.0.0.1:${OPCUA_HOST_PORT:-4840}:4840"
+    healthcheck:
+      <<: *sim-health
+      test: ["CMD", "python", "-m", "opcua_sim.check"]
+
+  # --- MQTT: broker + sensores que publican ---------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MQTT_HOST_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      <<: *sim-health
+      # $$ evita que Compose interprete $SYS como variable.
+      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "5"]
+
+  mqtt-sensors:
+    <<: *sim-defaults
+    build:
+      context: ./simulators
+      dockerfile: mqtt_sim/Dockerfile
+    environment:
+      <<: *sim-env
+      MQTT_HOST: mosquitto
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      <<: *sim-health
+      test: ["CMD", "python", "-m", "mqtt_sim.check"]
+
+  # --- Almacenamiento de series temporales (se usa desde la fase 2) --------
+  timescaledb:
+    image: timescale/timescaledb:2.32.3-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:-lab_dev_only}  # solo laboratorio local
+      POSTGRES_DB: lab
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - tsdb-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *sim-health
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+
+volumes:
+  tsdb-data:

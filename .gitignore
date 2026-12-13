@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Capturas de red: se ignoran en general, salvo las del laboratorio en docs/capturas/
+# (solo tráfico de simuladores, pocos KB), que sí se versionan para abrirlas en Wireshark.
+*.pcap
+*.pcapng
+!docs/capturas/*.pcapng
